@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 2,
+  "presets": [
+    {
+      "id": "lightning-ta",
+      "name": "Lightning + TA",
+      "description": "Стартові community-орієнтири для lightning-білду з Town Archers.",
+      "version": "2.0.0",
+      "updated": "2026-10-20",
+      "status": "community",
+      "sourceIds": [
+        "lightning-2026",
+        "support-2026"
+      ],
+      "changelog": [
+        "Перший набір рекомендацій. TA: нижня межа 0.1; Castle: похідне 0.05. DH-цілі не підтверджені.",
+        "Модель v2: базові герої та promotionId; неповний набір цілей, не повна колода. Castle без автоматичного ratio."
+      ],
+      "variants": {
+        "general": [
+          {
+            "unitId": "town-archers",
+            "name": "Town Archers",
+            "mode": "ratio",
+            "value": 0.1,
+            "priority": 1,
+            "notes": "Джерело: 0.1–0.3. Обрано нижню межу; адаптуйте під свій акаунт.",
+            "promotionId": null,
+            "roleId": "core-dps"
+          },
+          {
+            "unitId": "thor",
+            "name": "Thor",
+            "mode": "ratio",
+            "value": 0.05,
+            "priority": 2,
+            "notes": "Community-орієнтир 0.05. Thor — leader.",
+            "promotionId": null,
+            "roleId": "core-dps"
+          },
+          {
+            "unitId": "zeus",
+            "name": "Zeus",
+            "mode": "ratio",
+            "value": 0.04,
+            "priority": 3,
+            "notes": "Community-орієнтир 0.04.",
+            "promotionId": null,
+            "roleId": "core-dps"
+          },
+          {
+            "unitId": "archer",
+            "name": "Archer",
+            "mode": "ratio",
+            "value": 0.03,
+            "priority": 4,
+            "notes": "Community-орієнтир 0.03.",
+            "promotionId": "dark-lightning-archer",
+            "roleId": "core-dps"
+          },
+          {
+            "unitId": "castle",
+            "name": "Castle",
+            "mode": "none",
+            "value": null,
+            "priority": 5,
+            "notes": "Рівень HP/MP замку. Універсальної залежності від Town Archers немає; задайте власну ціль за потребою.",
+            "promotionId": null,
+            "roleId": "defense"
+          },
+          {
+            "unitId": "dark-skeleton",
+            "name": "Dark Skeleton",
+            "mode": "none",
+            "value": null,
+            "priority": 6,
+            "notes": "Немає перевіреного числового target. Перевірте promotion і потреби свого білду.",
+            "promotionId": null,
+            "roleId": "support"
+          },
+          {
+            "unitId": "assassin",
+            "name": "Assassin",
+            "mode": "none",
+            "value": null,
+            "priority": 7,
+            "notes": "Рівень залежить від ролі у вашому білді; фіксовану ціль не підтверджено.",
+            "promotionId": "dark-assassin",
+            "roleId": "support"
+          },
+          {
+            "unitId": "white-mage",
+            "name": "White Mage",
+            "mode": "none",
+            "value": null,
+            "priority": 8,
+            "notes": "Функціональна підтримка. Старі твердження про level cap 21 не використано як актуальне обмеження.",
+            "promotionId": "pure-wizard",
+            "roleId": "support"
+          }
+        ]
+      }
+    },
+    {
+      "id": "physical-summon-archive",
+      "name": "Physical / Summon",
+      "description": "Архівний early-game гайд 2022 року. Для довідки та власних адаптацій.",
+      "version": "2.0.0",
+      "updated": "2026-10-20",
+      "status": "archived",
+      "sourceIds": [
+        "physical-2022"
+      ],
+      "changelog": [
+        "Історичні ratio з оригінального гайду. Для діапазонів обрано нижню межу; актуальність meta не підтверджена.",
+        "Модель v2: базові герої та promotionId; неповний набір цілей, не повна колода. Castle без автоматичного ratio."
+      ],
+      "variants": {
+        "general": [
+          {
+            "unitId": "castle",
+            "name": "Castle",
+            "mode": "none",
+            "value": null,
+            "priority": 1,
+            "notes": "Рівень HP/MP замку. Універсальної залежності від Town Archers немає; задайте власну ціль за потребою.",
+            "promotionId": null,
+            "roleId": "defense"
+          },
+          {
+            "unitId": "giant",
+            "name": "Giant",
+            "mode": "ratio",
+            "value": 0.04,
+            "priority": 2,
+            "notes": "Архівний орієнтир 2022.",
+            "promotionId": "stone-giant",
+            "roleId": "core-dps"
+          },
+          {
+            "unitId": "archer",
+            "name": "Archer",
+            "mode": "ratio",
+            "value": 0.04,
+            "priority": 3,
+            "notes": "Архівний орієнтир 2022.",
+            "promotionId": "dark-bow-master",
+            "roleId": "core-dps"
+          },
+          {
+            "unitId": "hunter",
+            "name": "Hunter",
+            "mode": "ratio",
+            "value": 0.03,
+            "priority": 4,
+            "notes": "Нижня межа архівного діапазону 0.030–0.035.",
+            "promotionId": "sniper",
+            "roleId": "dps"
+          },
+          {
+            "unitId": "edward",
+            "name": "Edward",
+            "mode": "ratio",
+            "value": 0.02,
+            "priority": 5,
+            "notes": "Нижня межа архівного діапазону 0.02–0.03.",
+            "promotionId": null,
+            "roleId": "leader"
+          },
+          {
+            "unitId": "elf",
+            "name": "Elf",
+            "mode": "ratio",
+            "value": 0.01,
+            "priority": 6,
+            "notes": "Нижня межа архівного діапазону 0.01–0.02.",
+            "promotionId": "dark-elf",
+            "roleId": "support"
+          },
+          {
+            "unitId": "town-archers",
+            "name": "Town Archers",
+            "mode": "optional",
+            "value": null,
+            "priority": 7,
+            "notes": "У цьому архівному пресеті немає числової рекомендації для TA.",
+            "promotionId": null,
+            "roleId": "optional"
+          },
+          {
+            "unitId": "white-mage",
+            "name": "White Mage",
+            "mode": "none",
+            "value": null,
+            "priority": 8,
+            "notes": "Без числової цілі: старі caps можуть бути неактуальними.",
+            "promotionId": "pure-wizard",
+            "roleId": "support"
+          }
+        ]
+      }
+    }
+  ]
+}

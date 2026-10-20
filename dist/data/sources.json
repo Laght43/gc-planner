@@ -1,0 +1,46 @@
+[
+  {
+    "id": "lightning-2026",
+    "title": "Lightning + TA: community ratios",
+    "author": "LuxAtrum · r/GrowCastle",
+    "url": "https://www.reddit.com/r/GrowCastle/comments/1swzlvi/tip_or_trick/",
+    "published": "2026-04-27",
+    "reviewed": "2026-10-20",
+    "kind": "Community recommendation",
+    "summary": "Thor 0.05, Zeus 0.04, Dark Lightning Archer 0.03; TA — діапазон 0.1–0.3. Castle рекомендовано як половину рівня TA. Це порада одного автора, а не офіційний баланс гри.",
+    "limitations": "DH-рівень не вказано. Для TA обрано нижню межу 0.1. Пораду автора про Castle = TA × 0.5 вилучено зі стартових рекомендацій: це не механіка гри. Порядок пріоритетів — налаштування планера, не виміряний ROI."
+  },
+  {
+    "id": "physical-2022",
+    "title": "Physical / Summon: archived early build",
+    "author": "r/GrowCastle community guide",
+    "url": "https://www.reddit.com/r/GrowCastle/comments/tttdu3/physsummon_early_build_wave_2k_up_to_100k_and_a/",
+    "published": "2022-04-01",
+    "reviewed": "2026-10-20",
+    "kind": "Archived community guide",
+    "summary": "Історичні орієнтири: Castle 0.06, Giants і Dark Bowmaster 0.04, Sniper 0.030–0.035, Edward 0.02–0.03, Dark Elf 0.01–0.02.",
+    "limitations": "Архівний гайд, не підтверджений як актуальна meta 2026. Пресет використовує нижні межі наведених діапазонів. Початковий гайд орієнтований на ранній прогрес від 2 000 до 100 000 хвиль."
+  },
+  {
+    "id": "support-2026",
+    "title": "Lightning support roster discussion",
+    "author": "r/GrowCastle community",
+    "url": "https://www.reddit.com/r/GrowCastle/comments/1rmdyol/update/",
+    "published": "2026-03-06",
+    "reviewed": "2026-10-20",
+    "kind": "Community discussion",
+    "summary": "Обговорення Dark Hunter, Dark Assassin, Dark Skeleton і Chrono в lightning-білді.",
+    "limitations": "Не містить надійних числових цілей для support. Їм не призначено вигаданих рівнів або ratio."
+  },
+  {
+    "id": "dh-2026",
+    "title": "DH+5 build collection",
+    "author": "FnxAg",
+    "url": "https://ariyara.cc/posts/growcastle/dh5-build-collection/",
+    "published": "2026-07-24",
+    "reviewed": "2026-10-20",
+    "kind": "Community build collection",
+    "summary": "Приклади реальних DH+5 білдів з рівнями, предметами та skill tree.",
+    "limitations": "Приклади акаунтів не є універсальними target ratio. Джерело використано лише для підтвердження DH+5; автоматичних DH-множників у планері немає."
+  }
+]

@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { validateCatalog, supportsPromotion, slotUsage, migrateV1 } from '../dist/catalog.js';
+import { validatePreset, validateProfile, validateState, analyze, sortUpgrades, initialState, clone } from '../dist/core.js';
+import { createAdmin } from '../dist/admin.js';
+const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
+const {presets}=JSON.parse(await readFile(new URL('../dist/data/presets.json',import.meta.url),'utf8'));
+const entry=(unitId,promotionId=null)=>({unitId,name:unitId,promotionId,roleId:'dps',mode:'ratio',value:.05,priority:1,notes:''});
+const preset=rows=>({...clone(presets[0]),variants:{general:rows}});
+
+test('catalog contains base heroes; mutually exclusive branches are nested',()=>{
+  validateCatalog(catalog);
+  assert(!catalog.units.some(u=>u.id==='dark-lightning-archer'||u.id==='dark-bowmaster'));
+  const archer=catalog.units.find(u=>u.id==='archer');
+  assert(archer.promotions.some(p=>p.id==='dark-lightning-archer'));
+  assert(archer.promotions.some(p=>p.id==='dark-bow-master'));
+  for(const id of ['castle','town-archers','thor','edward'])assert.equal(supportsPromotion(catalog.units.find(u=>u.id===id)),false);
+});
+test('duplicate base hero with two different promotions is rejected; foreign promotions are rejected',()=>{
+  assert.throws(()=>validatePreset(preset([entry('archer','dark-lightning-archer'),entry('archer','dark-bow-master')]),catalog));
+  assert.throws(()=>validatePreset(preset([entry('hunter','dark-lightning-archer')]),catalog));
+  assert.throws(()=>validatePreset(preset([entry('thor','dark-lightning-archer')]),catalog));
+  assert.throws(()=>validateProfile({name:'test',wave:10,dh:0,levels:{thor:1},promotions:{thor:'Thor'}},catalog));
+});
+test('slot capacity is enforced, partial rosters work, changing capacity is possible',()=>{
+  assert.throws(()=>validatePreset(preset([entry('thor'),entry('edward')]),catalog),/Лідери/);
+  const c=clone(catalog);c.categories.find(k=>k.id==='leader').slotLimit=2;
+  validatePreset(preset([entry('thor'),entry('edward')]),c);
+  const rows=Array.from({length:13},(_,i)=>entry(`new-hero-${i}`));
+  c.units.push(...rows.map(r=>({...clone(c.units.find(u=>u.id==='zeus')),id:r.unitId,name:r.unitId,promotions:[]})));
+  assert.throws(()=>validatePreset(preset(rows),c),/Герої/);
+  validatePreset(preset(rows.slice(0,2)),c);
+  assert.equal(slotUsage(rows.slice(0,2),c).find(k=>k.id==='hero').used,2);
+});
+test('per-unit caps apply to profile and fixed targets; unreachable ratio is never recommended',()=>{
+  const c=clone(catalog);c.units.find(u=>u.id==='shield-castle').maxLevel=99;
+  assert.throws(()=>validateProfile({name:'x',wave:10000,dh:0,levels:{'shield-castle':100},promotions:{}},c));
+  const fixed={...entry('shield-castle'),mode:'fixed',value:100};
+  assert.throws(()=>validatePreset(preset([fixed]),c));
+  const a=analyze(preset([entry('shield-castle')]),{wave:10000,dh:0,levels:{'shield-castle':50},promotions:{}},0,c);
+  assert.equal(a.readiness,null);assert.equal(a.rows[0].targetAboveCap,true);assert.equal(sortUpgrades(a.rows).length,0);
+});
+test('promotion mismatch blocks readiness and recommendations; changing branch keeps base level',()=>{
+  const p={name:'x',wave:10000,dh:0,levels:{archer:400},promotions:{archer:'dark-ranger'}};
+  const a=analyze(preset([entry('archer','dark-lightning-archer')]),p,0,catalog);
+  assert.equal(a.rows[0].current,400);assert.equal(a.rows[0].promotionMismatch,true);
+  assert.equal(a.readiness,null);assert.deepEqual(sortUpgrades(a.rows),[]);
+  p.promotions.archer='dark-lightning-archer';
+  assert.equal(analyze(preset([entry('archer','dark-lightning-archer')]),p,0,catalog).readiness,80);
+});
+test('renaming labels preserves references; deleting referenced values blocks commit',()=>{
+  const s=initialState(clone(catalog));s.catalog.units.find(u=>u.id==='archer').name='Archer renamed';validateState(s,presets);
+  assert.equal(analyze(preset([entry('archer')]),{wave:1,levels:{},promotions:{}},0,s.catalog).rows[0].name,'Archer renamed');
+  s.catalog.units=s.catalog.units.filter(u=>u.id!=='archer');assert.throws(()=>validateState(s,presets),/відсутній/);
+  const c=clone(catalog);c.units.find(u=>u.id==='thor').promotions=[{id:'fake',name:'fake',enabled:true}];assert.throws(()=>validateCatalog(c));
+});
+test('snapshot embeds historical catalog independently of later edits',()=>{
+  const s=initialState(clone(catalog));
+  s.snapshots.push({id:'one',createdAt:'2026-10-20T00:00:00Z',label:'one',profile:clone(s.profile),preset:clone(presets[0]),catalog:clone(s.catalog)});
+  s.catalog.units.find(u=>u.id==='archer').promotions.find(p=>p.id==='dark-lightning-archer').name='Renamed';validateState(s,presets);
+  assert.equal(s.snapshots[0].catalog.units.find(u=>u.id==='archer').promotions.find(p=>p.id==='dark-lightning-archer').name,'Dark Lightning Archer');
+});
+test('migration preserves levels, resolves branch identity and reports conflicts; original object is untouched',()=>{
+  const old={schemaVersion:1,updatedAt:null,activePreset:'legacy',profile:{name:'Old',wave:120000,dh:0,levels:{'dark-lightning-archer':3000,'dark-bowmaster':4000,thor:5000},promotions:{thor:'Thor'}},customPresets:[{...clone(presets[0]),id:'legacy',status:'custom',variants:{general:[{unitId:'dark-lightning-archer',name:'DLA',promotion:'Dark Lightning Archer',role:'DPS',mode:'ratio',value:.03,priority:1,notes:''},{unitId:'dark-bowmaster',name:'DBM',promotion:'Dark Bowmaster',role:'DPS',mode:'ratio',value:.04,priority:2,notes:''}]}}],snapshots:[]};
+  const migrated=migrateV1(old,catalog);validateState(migrated,presets);
+  assert.equal(migrated.profile.levels.archer,4000);assert.equal(migrated.profile.promotions.archer,'dark-lightning-archer');assert(!('thor' in migrated.profile.promotions));
+  assert.equal(migrated.customPresets[0].variants.general.length,1);assert(migrated.migrationNotes.length>=2);
+  assert.equal(old.schemaVersion,1);assert.equal(old.profile.levels['dark-lightning-archer'],3000);
+});
+test('admin edits are drafts, exportable, and cannot commit broken references',async()=>{
+  const previousDocument=globalThis.document;
+  globalThis.document={querySelectorAll:()=>[],querySelector:selector=>selector==='#admin-form'?{reportValidity:()=>true}:null};
+  try{
+    let current=clone(catalog),saved=0;
+    const admin=createAdmin({getCatalog:()=>current,onSave:async next=>{validateState(initialState(next),presets);current=next;saved++;},escape:String,icon:()=>'',download:()=>{},toast:()=>{}});
+    assert.match(admin.render(),/Адмінпанель довідників/);
+    admin.input({target:{dataset:{adminPath:'units.0.name'},type:'text',value:'My Town Archers'}});
+    assert.equal(current.units[0].name,'Town Archers');assert(admin.hasChanges());
+    await admin.click({dataset:{adminAction:'save'}});assert.equal(saved,1);assert.equal(current.units[0].name,'My Town Archers');assert(!admin.hasChanges());
+    admin.input({target:{dataset:{adminPath:'units.2.kind'},type:'text',value:'missing-category'}});
+    await assert.rejects(()=>admin.click({dataset:{adminAction:'save'}}));assert.equal(saved,1);assert.equal(current.units[2].kind,'leader');
+  }finally{globalThis.document=previousDocument;}
+});

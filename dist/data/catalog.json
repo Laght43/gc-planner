@@ -1,0 +1,503 @@
+{
+  "schemaVersion": 1,
+  "categories": [
+    {
+      "id": "hero",
+      "name": "Герої",
+      "slotLimit": 12
+    },
+    {
+      "id": "leader",
+      "name": "Лідери",
+      "slotLimit": 1
+    },
+    {
+      "id": "tower",
+      "name": "Зовнішні вежі",
+      "slotLimit": 4
+    },
+    {
+      "id": "building",
+      "name": "Міські будівлі",
+      "slotLimit": 3
+    },
+    {
+      "id": "castle-part",
+      "name": "Частини замку",
+      "slotLimit": 4
+    },
+    {
+      "id": "army",
+      "name": "Town Archers",
+      "slotLimit": 1
+    },
+    {
+      "id": "castle",
+      "name": "Базовий замок",
+      "slotLimit": 1
+    },
+    {
+      "id": "treasure",
+      "name": "Скарби",
+      "slotLimit": null
+    },
+    {
+      "id": "unclassified",
+      "name": "Потребують класифікації",
+      "slotLimit": null
+    }
+  ],
+  "roles": [
+    {
+      "id": "core-dps",
+      "name": "Core DPS",
+      "enabled": true
+    },
+    {
+      "id": "dps",
+      "name": "DPS",
+      "enabled": true
+    },
+    {
+      "id": "support",
+      "name": "Support",
+      "enabled": true
+    },
+    {
+      "id": "defense",
+      "name": "Defense",
+      "enabled": true
+    },
+    {
+      "id": "leader",
+      "name": "Leader",
+      "enabled": true
+    },
+    {
+      "id": "optional",
+      "name": "Optional",
+      "enabled": true
+    }
+  ],
+  "currencies": [
+    {
+      "id": "gold",
+      "name": "Золото",
+      "enabled": true
+    },
+    {
+      "id": "crystals",
+      "name": "Кристали",
+      "enabled": true
+    }
+  ],
+  "targetModes": [
+    {
+      "id": "ratio",
+      "name": "Ratio × wave",
+      "enabled": true
+    },
+    {
+      "id": "fixed",
+      "name": "Фіксований рівень",
+      "enabled": true
+    },
+    {
+      "id": "none",
+      "name": "Без цілі",
+      "enabled": true
+    },
+    {
+      "id": "optional",
+      "name": "Опціонально",
+      "enabled": true
+    }
+  ],
+  "dhModes": [
+    {
+      "id": "0",
+      "name": "Без DH",
+      "enabled": true
+    },
+    {
+      "id": "1",
+      "name": "DH +1",
+      "enabled": true
+    },
+    {
+      "id": "2",
+      "name": "DH +2",
+      "enabled": true
+    },
+    {
+      "id": "3",
+      "name": "DH +3",
+      "enabled": true
+    },
+    {
+      "id": "4",
+      "name": "DH +4",
+      "enabled": true
+    },
+    {
+      "id": "5",
+      "name": "DH +5",
+      "enabled": true
+    }
+  ],
+  "units": [
+    {
+      "id": "town-archers",
+      "name": "Town Archers",
+      "kind": "army",
+      "icon": "bow",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": ""
+    },
+    {
+      "id": "castle",
+      "name": "Castle",
+      "kind": "castle",
+      "icon": "castle",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": ""
+    },
+    {
+      "id": "thor",
+      "name": "Thor",
+      "kind": "leader",
+      "icon": "hammer",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": ""
+    },
+    {
+      "id": "edward",
+      "name": "Edward",
+      "kind": "leader",
+      "icon": "sword",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": ""
+    },
+    {
+      "id": "archer",
+      "name": "Archer",
+      "kind": "hero",
+      "icon": "bow",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [
+        {
+          "id": "dark-bow-master",
+          "name": "Dark Bow Master",
+          "enabled": true
+        },
+        {
+          "id": "dark-ranger",
+          "name": "Dark Ranger",
+          "enabled": true
+        },
+        {
+          "id": "dark-lightning-archer",
+          "name": "Dark Lightning Archer",
+          "enabled": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hunter",
+      "name": "Hunter",
+      "kind": "hero",
+      "icon": "bow",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [
+        {
+          "id": "dark-hunter",
+          "name": "Dark Hunter",
+          "enabled": true
+        },
+        {
+          "id": "sniper",
+          "name": "Sniper",
+          "enabled": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "elf",
+      "name": "Elf",
+      "kind": "hero",
+      "icon": "bow",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [
+        {
+          "id": "dark-elf",
+          "name": "Dark Elf",
+          "enabled": true
+        },
+        {
+          "id": "high-elf",
+          "name": "High Elf",
+          "enabled": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "giant",
+      "name": "Giant",
+      "kind": "hero",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [
+        {
+          "id": "stone-giant",
+          "name": "Stone Giant",
+          "enabled": true
+        },
+        {
+          "id": "mad-giant",
+          "name": "Mad Giant",
+          "enabled": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "white-mage",
+      "name": "White Mage",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [
+        {
+          "id": "pure-wizard",
+          "name": "Pure Wizard",
+          "enabled": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "assassin",
+      "name": "Assassin",
+      "kind": "hero",
+      "icon": "sword",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [
+        {
+          "id": "dark-assassin",
+          "name": "Dark Assassin",
+          "enabled": true
+        },
+        {
+          "id": "deep-assassin",
+          "name": "Deep Assassin",
+          "enabled": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "zeus",
+      "name": "Zeus",
+      "kind": "hero",
+      "icon": "bolt",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [
+        {
+          "id": "quick-charge",
+          "name": "Quick Charge",
+          "enabled": true
+        },
+        {
+          "id": "shock-wave",
+          "name": "Shock Wave",
+          "enabled": true
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dark-skeleton",
+      "name": "Dark Skeleton",
+      "kind": "hero",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": ""
+    },
+    {
+      "id": "chrono",
+      "name": "Chrono",
+      "kind": "hero",
+      "icon": "clock",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": ""
+    },
+    {
+      "id": "lightning-castle",
+      "name": "Lightning Castle",
+      "kind": "castle-part",
+      "icon": "bolt",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    },
+    {
+      "id": "shield-castle",
+      "name": "Shield Castle",
+      "kind": "castle-part",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    },
+    {
+      "id": "lightning-tower",
+      "name": "Lightning Tower",
+      "kind": "tower",
+      "icon": "bolt",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    },
+    {
+      "id": "mirror",
+      "name": "Mirror",
+      "kind": "tower",
+      "icon": "copy",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    },
+    {
+      "id": "death-worm",
+      "name": "Death Worm",
+      "kind": "tower",
+      "icon": "target",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    },
+    {
+      "id": "frozen-tower",
+      "name": "Frozen Tower",
+      "kind": "tower",
+      "icon": "target",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    },
+    {
+      "id": "hero-guild",
+      "name": "Hero Guild",
+      "kind": "building",
+      "icon": "castle",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    },
+    {
+      "id": "archer-guild",
+      "name": "Archer Guild",
+      "kind": "building",
+      "icon": "bow",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    },
+    {
+      "id": "devil-horn",
+      "name": "Devil Horn",
+      "kind": "treasure",
+      "icon": "sword",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    },
+    {
+      "id": "black-pearl",
+      "name": "Black Pearl",
+      "kind": "treasure",
+      "icon": "target",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+    }
+  ]
+}
