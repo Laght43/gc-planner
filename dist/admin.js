@@ -3,7 +3,7 @@ import { validateCatalog, supportsPromotion } from './catalog.js';
 // A separate catalog editor. Saving is transactional: consumer refs are checked by onSave.
 export function createAdmin({ getCatalog, onSave, escape: esc, icon, download, toast }) {
   let draft = null, dirty = false, section = 'units', kind = '', heroId = '', search = '';
-  const sections = [['units','Юніти'],['promotions','Promotions героїв'],['categories','Категорії та слоти'],['roles','Ролі'],['currencies','Валюти'],['targetModes','Типи цілей'],['dhModes','Devil Horn']];
+  const sections = [['units','Юніти'],['promotions','Promotions героїв'],['categories','Категорії та слоти'],['roles','Ролі'],['currencies','Валюти'],['targetModes','Типи цілей']];
   const uid = prefix => `${prefix}-${crypto.randomUUID()}`;
   const select = (path, value, options, blank = null) => `<select data-admin-path="${path}">${blank !== null ? `<option value="">${esc(blank)}</option>` : ''}${options.map(o=>`<option value="${esc(o.id)}" ${o.id===value?'selected':''}>${esc(o.name)}</option>`).join('')}</select>`;
   const input = (path, value, type='text', extra='') => `<input data-admin-path="${path}" type="${type}" value="${esc(value ?? '')}" ${extra}>`;

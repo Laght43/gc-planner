@@ -5,6 +5,7 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 export const unitById = (catalog, id) => catalog.units.find(u => u.id === id);
 export const promotionById = (unit, id) => unit?.promotions.find(p => p.id === id);
 export const supportsPromotion = unit => unit?.kind === 'hero' && unit.promotions.length > 0;
+export const supportsRole = unit => ['hero', 'leader'].includes(unit?.kind);
 export function validateCatalog(c) {
   assert(c && c.schemaVersion === 1, 'Невідома версія каталогу.');
   for (const key of ['categories','roles','currencies','targetModes','dhModes','units']) {
@@ -48,7 +49,11 @@ export function validateEntryReference(entry, catalog) {
   assert(catalog.roles.some(r => r.id === entry.roleId), `${u.name}: роль відсутня в каталозі.`);
   assert(catalog.targetModes.some(m => m.id === entry.mode), `${u.name}: тип цілі відсутній у каталозі.`);
   assert(entry.promotionId === null || u.kind === 'hero' && !!promotionById(u, entry.promotionId), `${u.name}: promotion не належить цьому базовому герою.`);
-  if (entry.mode === 'fixed' && u.maxLevel !== null) assert(entry.value <= u.maxLevel, `${u.name}: ціль перевищує задану межу ${u.maxLevel}.`);
+  if (entry.mode === 'fixed') {
+    const min = minLevel(u);
+    if (min > 1) assert(entry.value >= min, `${u.name}: мінімальний рівень +${min}.`);
+    if (u.maxLevel !== null) assert(entry.value <= u.maxLevel, `${u.name}: ціль перевищує задану межу ${u.maxLevel}.`);
+  }
 }
 export function slotUsage(entries, catalog) {
   return catalog.categories.map(category => ({ ...category, used: entries.filter(e => unitById(catalog,e.unitId)?.kind === category.id).length }));
@@ -57,6 +62,7 @@ export function validateDeck(entries, catalog) {
   for (const slot of slotUsage(entries, catalog)) if (slot.slotLimit !== null)
     assert(slot.used <= slot.slotLimit, `${slot.name}: ${slot.used} записів, ліміт ${slot.slotLimit}. Змініть набір або налаштування слотів.`);
 }
+export function minLevel(unit) { return unit?.id === 'devil-horn' ? 1 : 0; }
 export function levelLimit(unit) { return unit?.maxLevel ?? 1_000_000_000; }
 
 // v1 stored final promotions as independent units. Keep player values, merge identity.

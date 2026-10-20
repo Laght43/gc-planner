@@ -88,6 +88,7 @@ main{padding:24px 34px 32px;flex:1;max-width:1700px;width:100%;margin:auto;outli
 .stat-foot .text-button{margin-left:auto}
 .stat-foot .icon{width:12px;height:12px}
 .stat-select{background:transparent;border:0;padding:0 19px 0 0;margin:16px 0 12px;width:100%;font-weight:600;font-size:19px;color:var(--text);text-overflow:ellipsis;min-width:0;height:26px}
+.inline-select{background:transparent;border:1px solid #354530;border-radius:4px;padding:1px 6px;font-size:9px;color:var(--accent);width:auto;max-width:130px;height:20px}
 select{color-scheme:dark}
 select option{background:#1c271f;color:#eef3e8}
 .mini-tag{font-size:9px;display:inline-block;padding:2px 7px;border:1px solid #3c4b35;background:#253022;border-radius:4px;color:#bed2a8;font-weight:500}
@@ -289,7 +290,8 @@ dialog.wide-dialog{width:min(800px,calc(100% - 30px))}
 .dialog-heading h2{font-size:19px;margin:0}
 dialog label{margin-bottom:17px}
 .dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
-.form-grid{display:grid;grid-template-columns:1.3fr 1fr .8fr;gap:15px}
+.form-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:15px}
+.form-grid.cols-4{grid-template-columns:1.3fr 1fr 1fr 1fr}
 .profile-unit{display:grid;grid-template-columns:1fr 1fr 1.2fr;align-items:center;gap:15px;border-top:1px solid var(--border);padding:14px 0}
 .profile-unit strong{font-size:12px;overflow-wrap:anywhere}
 .profile-unit label{margin:0;font-size:9px}

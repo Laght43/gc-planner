@@ -1,4 +1,4 @@
-import { validateCatalog, validateEntryReference, validateDeck, unitById, promotionById, levelLimit } from './catalog.js';
+import { validateCatalog, validateEntryReference, validateDeck, unitById, promotionById, minLevel, levelLimit } from './catalog.js';
 export const SCHEMA_VERSION = 2;
 // Input safety bound, not a claim about any unit's in-game level cap.
 export const MAX_LEVEL = 1_000_000_000;
@@ -50,7 +50,31 @@ export function validatePreset(preset, catalog = null) {
   }
   return preset;
 }
-export function entriesFor(preset, dh) {
+export const CORE_UNIT_IDS = ['town-archers', 'castle'];
+const DEFAULT_CORE_ENTRIES = {
+  'town-archers': { unitId: 'town-archers', name: 'Town Archers', roleId: 'core-dps', promotionId: null, mode: 'none', value: null, priority: 1, notes: '' },
+  castle: { unitId: 'castle', name: 'Castle', roleId: 'defense', promotionId: null, mode: 'none', value: null, priority: 2, notes: '' }
+};
+export function ensureCoreEntries(entries = [], catalog = null) {
+  const list = [...entries];
+  const fallbackRole = catalog?.roles?.find(r => r.enabled)?.id ?? 'optional';
+  const fallbackMode = catalog?.targetModes?.find(m => m.enabled && ['none', 'optional'].includes(m.id))?.id ?? 'none';
+  for (const unitId of CORE_UNIT_IDS) {
+    if (!list.some(e => e.unitId === unitId)) {
+      const u = catalog ? unitById(catalog, unitId) : null;
+      const base = DEFAULT_CORE_ENTRIES[unitId];
+      list.push({
+        ...base,
+        name: u?.name ?? base.name,
+        roleId: catalog && !catalog.roles.some(r => r.id === base.roleId) ? fallbackRole : base.roleId,
+        mode: catalog && !catalog.targetModes.some(m => m.id === base.mode) ? fallbackMode : base.mode,
+        priority: list.length + 1
+      });
+    }
+  }
+  return list;
+}
+export function entriesFor(preset, dh = 0) {
   const specific = Object.hasOwn(preset.variants, String(dh));
   return { entries: preset.variants[String(dh)] ?? preset.variants.general ?? [], specific };
 }
@@ -116,7 +140,8 @@ export function validateProfile(profile, catalog = null) {
     if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || ['constructor', 'prototype'].includes(id)) throw new Error('Некоректний ID юніта.');
     if (level !== null && typeof level !== 'number') throw new Error('Рівень має бути числом або null.');
     if(catalog && !unitById(catalog,id)) throw new Error(`Юніт ${id} відсутній у каталозі.`);
-    numberValue(level, { nullable: true, max: levelLimit(catalog && unitById(catalog,id)) });
+    const u = catalog && unitById(catalog, id);
+    numberValue(level, { nullable: true, min: minLevel(u), max: levelLimit(u) });
   }
   for (const [id, promotion] of Object.entries(profile.promotions)) {
     if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || typeof promotion !== 'string' || promotion.length > 100) throw new Error('Некоректний promotion.');

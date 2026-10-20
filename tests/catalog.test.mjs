@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { validateCatalog, supportsPromotion, slotUsage, migrateV1 } from '../dist/catalog.js';
+import { validateCatalog, supportsPromotion, supportsRole, slotUsage, migrateV1 } from '../dist/catalog.js';
 import { validatePreset, validateProfile, validateState, analyze, sortUpgrades, initialState, clone } from '../dist/core.js';
 import { createAdmin } from '../dist/admin.js';
 const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
@@ -16,6 +16,18 @@ test('catalog contains base heroes; mutually exclusive branches are nested',()=>
   assert(archer.promotions.some(p=>p.id==='dark-lightning-archer'));
   assert(archer.promotions.some(p=>p.id==='dark-bow-master'));
   for(const id of ['castle','town-archers','thor','edward'])assert.equal(supportsPromotion(catalog.units.find(u=>u.id===id)),false);
+  for(const id of ['archer','zeus','thor','edward'])assert.equal(supportsRole(catalog.units.find(u=>u.id===id)),true);
+  for(const id of ['castle','town-archers','thunder-tower','spring-water','altar-of-healing','shield-castle','stone-castle-base','cursed-knife','devil-horn'])assert.equal(supportsRole(catalog.units.find(u=>u.id===id)),false);
+  const zeus=catalog.units.find(u=>u.id==='zeus');
+  assert.deepEqual(zeus.promotions.map(p=>p.id),['zeus-left-i','zeus-left-ii','quick-charge-i','quick-charge-ii']);
+  for(const u of catalog.units.filter(u=>u.kind==='treasure-weapon'))assert.equal(u.maxLevel,10);
+  assert.equal(catalog.units.find(u=>u.id==='devil-horn').maxLevel,5);
+  assert.equal(catalog.units.find(u=>u.id==='power-glove').maxLevel,10);
+  for(const id of ['worthless-coin','black-pearl','sealed-soul','strange-chest','strange-key'])assert.equal(catalog.units.find(u=>u.id===id).maxLevel,1);
+  validateProfile({name:'dh',wave:100,dh:0,levels:{'devil-horn':5,'cursed-knife':10},promotions:{}},catalog);
+  assert.throws(()=>validateProfile({name:'dh',wave:100,dh:0,levels:{'devil-horn':0},promotions:{}},catalog));
+  assert.throws(()=>validateProfile({name:'dh',wave:100,dh:0,levels:{'devil-horn':6},promotions:{}},catalog));
+  assert.throws(()=>validateProfile({name:'dh',wave:100,dh:0,levels:{'cursed-knife':11},promotions:{}},catalog));
 });
 test('duplicate base hero with two different promotions is rejected; foreign promotions are rejected',()=>{
   assert.throws(()=>validatePreset(preset([entry('archer','dark-lightning-archer'),entry('archer','dark-bow-master')]),catalog));
@@ -25,6 +37,12 @@ test('duplicate base hero with two different promotions is rejected; foreign pro
 });
 test('slot capacity is enforced, partial rosters work, changing capacity is possible',()=>{
   assert.throws(()=>validatePreset(preset([entry('thor'),entry('edward')]),catalog),/Лідери/);
+  assert.throws(()=>validatePreset(preset([entry('stone-castle-base'),entry('fire-castle-base')]),catalog),/Основа замку/);
+  assert.throws(()=>validatePreset(preset([entry('shield-castle'),entry('lightning-castle'),entry('minigun-castle'),entry('cannon-castle')]),catalog),/Частини замку/);
+  validatePreset(preset([entry('shield-castle'),entry('lightning-castle'),entry('minigun-castle'),entry('stone-castle-base')]),catalog);
+  assert.throws(()=>validatePreset(preset([entry('cursed-knife'),entry('thorn-bow')]),catalog),/Скарби \(зброя\)/);
+  assert.throws(()=>validatePreset(preset([entry('devil-horn'),entry('black-pearl'),entry('power-glove'),entry('sharp-arrow'),entry('worthless-coin')]),catalog),/Скарби \(інші\)/);
+  validatePreset(preset([entry('cursed-knife'),entry('devil-horn'),entry('black-pearl'),entry('power-glove'),entry('sharp-arrow')]),catalog);
   const c=clone(catalog);c.categories.find(k=>k.id==='leader').slotLimit=2;
   validatePreset(preset([entry('thor'),entry('edward')]),c);
   const rows=Array.from({length:13},(_,i)=>entry(`new-hero-${i}`));

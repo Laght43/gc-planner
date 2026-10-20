@@ -42,5 +42,27 @@
     "kind": "Community build collection",
     "summary": "Приклади реальних DH+5 білдів з рівнями, предметами та skill tree.",
     "limitations": "Приклади акаунтів не є універсальними target ratio. Джерело використано лише для підтвердження DH+5; автоматичних DH-множників у планері немає."
+  },
+  {
+    "id": "wiki-2026",
+    "title": "Grow Castle Fandom Wiki (EN / RU)",
+    "author": "Grow Castle Wiki contributors",
+    "url": "https://grow-castle.fandom.com/wiki/Heroes",
+    "published": "2024-01-07",
+    "reviewed": "2026-10-20",
+    "kind": "Community wiki",
+    "summary": "Довідник базових героїв (41 герой та їхні промоушени), лідерів, зовнішніх веж, частин і основ замку, міських будівель, вівтарів та 42 скарбів.",
+    "limitations": "Окремі статті англомовної вікі не містять власних назв для деяких проміжних або пізніх гілок промоушенів; такі гілки позначено як Left/Middle/Right відповідно до структури дерева."
+  },
+  {
+    "id": "laku-sheet-2026",
+    "title": "Grow Castle Hero, Leader & Tower Guide (v1.50.14)",
+    "author": "LakuJK (Saudade) & Kampfpumpernickel (NvL)",
+    "url": "https://docs.google.com/spreadsheets/d/16KdDEIT-qsNkU717wB-C0suFzluUGO52Xkk8GFm2uug/htmlview",
+    "published": "2026-10-01",
+    "reviewed": "2026-10-20",
+    "kind": "Community reference sheet",
+    "summary": "Актуальна таблиця всіх героїв (включно з Ignis і Tinker), 12 лідерів (включно з Viper) та зовнішніх веж станом на версію гри 1.50.14 (жовтень 2026).",
+    "limitations": "Використано для верифікації списку юнітів, елементів та гілок промоушенів; числові цілі (ratios) звідси не призначалися."
   }
 ]

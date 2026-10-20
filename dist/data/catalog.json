@@ -22,9 +22,19 @@
       "slotLimit": 3
     },
     {
+      "id": "altar",
+      "name": "Вівтарі",
+      "slotLimit": 1
+    },
+    {
       "id": "castle-part",
       "name": "Частини замку",
-      "slotLimit": 4
+      "slotLimit": 3
+    },
+    {
+      "id": "castle-base",
+      "name": "Основа замку",
+      "slotLimit": 1
     },
     {
       "id": "army",
@@ -37,9 +47,14 @@
       "slotLimit": 1
     },
     {
+      "id": "treasure-weapon",
+      "name": "Скарби (зброя)",
+      "slotLimit": 1
+    },
+    {
       "id": "treasure",
-      "name": "Скарби",
-      "slotLimit": null
+      "name": "Скарби (інші)",
+      "slotLimit": 4
     },
     {
       "id": "unclassified",
@@ -154,9 +169,9 @@
       "color": "amber",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": ""
+      "notes": "Міські лучники (альтернативні варіанти у грі: Town Cannon, Lightning Cannon)."
     },
     {
       "id": "castle",
@@ -166,9 +181,9 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": ""
+      "notes": "Базовий замок (підвищує HP та MP замку)."
     },
     {
       "id": "thor",
@@ -178,9 +193,9 @@
       "color": "violet",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": ""
+      "notes": "Лідер (Lightning): бонус +2 Chain Lightning."
     },
     {
       "id": "edward",
@@ -190,9 +205,9 @@
       "color": "teal",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": ""
+      "notes": "Лідер (Physical): бонус до шкоди викликаних юнітів (summoned units)."
     },
     {
       "id": "archer",
@@ -202,11 +217,21 @@
       "color": "teal",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [
+        {
+          "id": "bow-master",
+          "name": "Bow Master",
+          "enabled": true
+        },
         {
           "id": "dark-bow-master",
           "name": "Dark Bow Master",
+          "enabled": true
+        },
+        {
+          "id": "ranger",
+          "name": "Ranger",
           "enabled": true
         },
         {
@@ -215,12 +240,17 @@
           "enabled": true
         },
         {
+          "id": "lightning-archer",
+          "name": "Lightning Archer",
+          "enabled": true
+        },
+        {
           "id": "dark-lightning-archer",
           "name": "Dark Lightning Archer",
           "enabled": true
         }
       ],
-      "notes": ""
+      "notes": "Герой із трійки лучників (Archer Trio)."
     },
     {
       "id": "hunter",
@@ -230,11 +260,26 @@
       "color": "amber",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [
+        {
+          "id": "monster-hunter",
+          "name": "Monster Hunter",
+          "enabled": true
+        },
         {
           "id": "dark-hunter",
           "name": "Dark Hunter",
+          "enabled": true
+        },
+        {
+          "id": "lightning-hunter",
+          "name": "Lightning Hunter",
+          "enabled": true
+        },
+        {
+          "id": "cross-hunter",
+          "name": "Cross Hunter",
           "enabled": true
         },
         {
@@ -243,7 +288,7 @@
           "enabled": true
         }
       ],
-      "notes": ""
+      "notes": "Герой із трійки лучників (Archer Trio)."
     },
     {
       "id": "elf",
@@ -253,11 +298,16 @@
       "color": "blue",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [
         {
           "id": "dark-elf",
           "name": "Dark Elf",
+          "enabled": true
+        },
+        {
+          "id": "half-elf",
+          "name": "Half Elf",
           "enabled": true
         },
         {
@@ -266,7 +316,7 @@
           "enabled": true
         }
       ],
-      "notes": ""
+      "notes": "Герой із трійки лучників (Archer Trio); викрадення HP/MP."
     },
     {
       "id": "giant",
@@ -276,7 +326,7 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [
         {
           "id": "stone-giant",
@@ -284,12 +334,22 @@
           "enabled": true
         },
         {
+          "id": "stone-giant-ii",
+          "name": "Stone Giant II",
+          "enabled": true
+        },
+        {
           "id": "mad-giant",
           "name": "Mad Giant",
           "enabled": true
+        },
+        {
+          "id": "mad-giant-ii",
+          "name": "Mad Giant II",
+          "enabled": true
         }
       ],
-      "notes": ""
+      "notes": "У грі базовий герой має назву Tiny Giant."
     },
     {
       "id": "white-mage",
@@ -299,15 +359,30 @@
       "color": "blue",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [
+        {
+          "id": "white-wizard",
+          "name": "White Wizard",
+          "enabled": true
+        },
         {
           "id": "pure-wizard",
           "name": "Pure Wizard",
           "enabled": true
+        },
+        {
+          "id": "white-sorcerer",
+          "name": "White Sorcerer",
+          "enabled": true
+        },
+        {
+          "id": "pure-sorcerer",
+          "name": "Pure Sorcerer",
+          "enabled": true
         }
       ],
-      "notes": ""
+      "notes": "Базовий ліміт рівня: 21 (до 10 000+ зі статуєю Old Statue). Зменшує перезарядку здібностей."
     },
     {
       "id": "assassin",
@@ -317,11 +392,16 @@
       "color": "violet",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [
         {
           "id": "dark-assassin",
           "name": "Dark Assassin",
+          "enabled": true
+        },
+        {
+          "id": "trap-assassin",
+          "name": "Trap Assassin",
           "enabled": true
         },
         {
@@ -330,7 +410,7 @@
           "enabled": true
         }
       ],
-      "notes": ""
+      "notes": "Герой (Lightning): дебаф на критичну шкоду по ворогах."
     },
     {
       "id": "zeus",
@@ -340,20 +420,30 @@
       "color": "blue",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [
         {
-          "id": "quick-charge",
-          "name": "Quick Charge",
+          "id": "zeus-left-i",
+          "name": "Zeus I (Left / Slow)",
           "enabled": true
         },
         {
-          "id": "shock-wave",
-          "name": "Shock Wave",
+          "id": "zeus-left-ii",
+          "name": "Zeus II (Left / 7 Bolts)",
+          "enabled": true
+        },
+        {
+          "id": "quick-charge-i",
+          "name": "Quick Charge I",
+          "enabled": true
+        },
+        {
+          "id": "quick-charge-ii",
+          "name": "Quick Charge II",
           "enabled": true
         }
       ],
-      "notes": ""
+      "notes": "Герой (Lightning): пасивні розряди блискавки."
     },
     {
       "id": "dark-skeleton",
@@ -363,9 +453,25 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
-      "promotions": [],
-      "notes": ""
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "dark-skeleton-left",
+          "name": "Left Path",
+          "enabled": true
+        },
+        {
+          "id": "dark-skeleton-middle",
+          "name": "Middle Path",
+          "enabled": true
+        },
+        {
+          "id": "strange-strafe",
+          "name": "Strange Strafe",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Ice): баф критичного шансу та шкоди для Town Archers."
     },
     {
       "id": "chrono",
@@ -375,9 +481,25 @@
       "color": "teal",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
-      "promotions": [],
-      "notes": ""
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "passive-chrono",
+          "name": "Passive Chrono (Left)",
+          "enabled": true
+        },
+        {
+          "id": "yellow-chrono",
+          "name": "Yellow Chrono (Right)",
+          "enabled": true
+        },
+        {
+          "id": "blue-chrono",
+          "name": "Blue Chrono (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 21 (до 10 000+ з Old Statue). Прискорює ігровий час (Game Speed)."
     },
     {
       "id": "lightning-castle",
@@ -387,9 +509,9 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "crystals",
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Верхня атакувальна частина замку (Lightning). Купується та прокачується за кристали."
     },
     {
       "id": "shield-castle",
@@ -399,9 +521,9 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "crystals",
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Захисна частина замку (базовий макс. рівень у грі — 99). Прокачується за кристали."
     },
     {
       "id": "lightning-tower",
@@ -411,9 +533,9 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Зовнішня вежа (Lightning). Промоушени в грі: Thunder Tower → Thunder Tower II."
     },
     {
       "id": "mirror",
@@ -423,9 +545,9 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Зовнішня вежа (базовий макс. рівень у грі — 99): дублює сусідню атакувальну вежу."
     },
     {
       "id": "death-worm",
@@ -435,9 +557,9 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Зовнішня вежа (Poison, походить від базової вежі Worm: Worm → Death Worm → Death Worm II): відновлює MP."
     },
     {
       "id": "frozen-tower",
@@ -447,9 +569,9 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Зовнішня вежа (Cold, промоушен у грі: Frozen Tower II): сповільнює ворогів."
     },
     {
       "id": "hero-guild",
@@ -459,9 +581,9 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Міська будівля за замком: підвищує атаку героїв."
     },
     {
       "id": "archer-guild",
@@ -471,9 +593,9 @@
       "color": "slate",
       "enabled": true,
       "maxLevel": null,
-      "currencyId": null,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Міська будівля за замком: підвищує атаку Town Archers."
     },
     {
       "id": "devil-horn",
@@ -482,10 +604,10 @@
       "icon": "sword",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": null,
+      "maxLevel": 5,
+      "currencyId": "gold",
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Скарб (аксесуар): пропуск хвиль від +1 до +5."
     },
     {
       "id": "black-pearl",
@@ -494,10 +616,1967 @@
       "icon": "target",
       "color": "slate",
       "enabled": true,
+      "maxLevel": 1,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (купується за 80 кристалів): відкриває другий слот для лідера (без прокачки рівня)."
+    },
+    {
+      "id": "solar",
+      "name": "Solar",
+      "kind": "leader",
+      "icon": "spark",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Fire): підвищує вогняну шкоду (+5%) та викликає метеор."
+    },
+    {
+      "id": "zero",
+      "name": "Zero",
+      "kind": "leader",
+      "icon": "shield",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Cold): збільшує шкоду по сповільнених ворогах (+10%)."
+    },
+    {
+      "id": "sara",
+      "name": "Sara",
+      "kind": "leader",
+      "icon": "bow",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Poison): підвищує отруйну шкоду (+10%)."
+    },
+    {
+      "id": "tony",
+      "name": "Tony",
+      "kind": "leader",
+      "icon": "hammer",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Physical): збільшує максимальний ліміт білих кристалів (до +19)."
+    },
+    {
+      "id": "din",
+      "name": "Din",
+      "kind": "leader",
+      "icon": "sword",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Physical): атакувальний лідер ближнього бою."
+    },
+    {
+      "id": "orc-king",
+      "name": "Orc King",
+      "kind": "leader",
+      "icon": "sword",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Physical): викликає орків-воїнів та магів."
+    },
+    {
+      "id": "skeleton-king",
+      "name": "Skeleton King",
+      "kind": "leader",
+      "icon": "sword",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Cold): викликає армію скелетів."
+    },
+    {
+      "id": "mechanic",
+      "name": "Mechanic",
+      "kind": "leader",
+      "icon": "hammer",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Fire): далекобійна атака ракетами та вогнем."
+    },
+    {
+      "id": "troll-king",
+      "name": "Troll King",
+      "kind": "leader",
+      "icon": "shield",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Cold): контроль натовпу та танкування."
+    },
+    {
+      "id": "viper",
+      "name": "Viper",
+      "kind": "leader",
+      "icon": "bow",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Лідер (Poison, доданий у новіших патчах): лучник отруйної стихії, отримує бонус від Archer Trio."
+    },
+    {
+      "id": "ice-mage",
+      "name": "Ice Mage",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "ice-wizard",
+          "name": "Ice Wizard",
+          "enabled": true
+        },
+        {
+          "id": "dark-ice-wizard",
+          "name": "Dark Ice Wizard",
+          "enabled": true
+        },
+        {
+          "id": "ice-sorcerer",
+          "name": "Ice Sorcerer",
+          "enabled": true
+        },
+        {
+          "id": "dark-ice-sorcerer",
+          "name": "Dark Ice Sorcerer",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой із трійки магів (Elemental Fusion): заморожує ворогів."
+    },
+    {
+      "id": "lightning-mage",
+      "name": "Lightning Mage",
+      "kind": "hero",
+      "icon": "bolt",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "lightning-wizard",
+          "name": "Lightning Wizard",
+          "enabled": true
+        },
+        {
+          "id": "dark-lightning-wizard",
+          "name": "Dark Lightning Wizard",
+          "enabled": true
+        },
+        {
+          "id": "lightning-sorcerer",
+          "name": "Lightning Sorcerer",
+          "enabled": true
+        },
+        {
+          "id": "dark-lightning-sorcerer",
+          "name": "Dark Lightning Sorcerer",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой із трійки магів (Elemental Fusion): грозовий шторм, підвищена шкода по повітряних цілях."
+    },
+    {
+      "id": "fire-mage",
+      "name": "Fire Mage",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "fire-wizard",
+          "name": "Fire Wizard",
+          "enabled": true
+        },
+        {
+          "id": "dark-fire-wizard",
+          "name": "Dark Fire Wizard",
+          "enabled": true
+        },
+        {
+          "id": "fire-sorcerer",
+          "name": "Fire Sorcerer",
+          "enabled": true
+        },
+        {
+          "id": "dark-fire-sorcerer",
+          "name": "Dark Fire Sorcerer",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой із трійки магів (Elemental Fusion): викликає метеори або астероїд Ceres."
+    },
+    {
+      "id": "ogre",
+      "name": "Ogre",
+      "kind": "hero",
+      "icon": "hammer",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "fire-ogre",
+          "name": "Fire Ogre",
+          "enabled": true
+        },
+        {
+          "id": "flame-ogre",
+          "name": "Flame Ogre",
+          "enabled": true
+        },
+        {
+          "id": "hammer-ogre",
+          "name": "Hammer Ogre",
+          "enabled": true
+        },
+        {
+          "id": "giant-ogre",
+          "name": "Giant Ogre",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Physical / Fire): відштовхує наземних ворогів (Giant Ogre) або викликає вулкани (Flame Ogre)."
+    },
+    {
+      "id": "necromancer",
+      "name": "Necromancer",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "evil-necromancer",
+          "name": "Evil Necromancer",
+          "enabled": true
+        },
+        {
+          "id": "dark-necromancer",
+          "name": "Dark Necromancer",
+          "enabled": true
+        },
+        {
+          "id": "nightmare",
+          "name": "Nightmare",
+          "enabled": true
+        },
+        {
+          "id": "dark-nightmare",
+          "name": "Dark Nightmare",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 21 (до 10 000+ з Old Statue). Сильно знижує захист монстрів."
+    },
+    {
+      "id": "military-band-f",
+      "name": "Military Band (F)",
+      "kind": "hero",
+      "icon": "heart",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "military-band-f-ii",
+          "name": "Military Band (F) II",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 21 (до 10 000+ з Old Statue). Бонус до отримуваного досвіду (EXP)."
+    },
+    {
+      "id": "military-band-m",
+      "name": "Military Band (M)",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "military-band-m-ii",
+          "name": "Military Band (M) II",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 21 (до 10 000+ з Old Statue). Бонус до отримуваного золота."
+    },
+    {
+      "id": "priest",
+      "name": "Priest",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "cleric",
+          "name": "Cleric",
+          "enabled": true
+        },
+        {
+          "id": "bishop",
+          "name": "Bishop",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 21 (до 10 000+ з Old Statue). Підсилює шкоду героїв та швидкість атаки Town Archers."
+    },
+    {
+      "id": "slinger",
+      "name": "Slinger",
+      "kind": "hero",
+      "icon": "target",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "spear-slinger",
+          "name": "Spear Slinger",
+          "enabled": true
+        },
+        {
+          "id": "poison-slinger",
+          "name": "Poison Slinger",
+          "enabled": true
+        },
+        {
+          "id": "fire-slinger",
+          "name": "Fire Slinger",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой призову (Physical / Poison / Fire): викликає метальників списів для контролю натовпу."
+    },
+    {
+      "id": "smith",
+      "name": "Smith",
+      "kind": "hero",
+      "icon": "hammer",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "smith-ii",
+          "name": "Smith II",
+          "enabled": true
+        },
+        {
+          "id": "stos",
+          "name": "Stos",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 21 (до 10 000+ з Old Statue). Миттєво відновлює HP замку (та MP у гілці Stos)."
+    },
+    {
+      "id": "voodoo",
+      "name": "Voodoo",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "poison-voodoo",
+          "name": "Poison Voodoo",
+          "enabled": true
+        },
+        {
+          "id": "venom-voodoo",
+          "name": "Venom Voodoo",
+          "enabled": true
+        },
+        {
+          "id": "string-voodoo",
+          "name": "String Voodoo",
+          "enabled": true
+        },
+        {
+          "id": "string-voodoo-ii",
+          "name": "String Voodoo II",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Poison): завдає періодичної отруйної шкоди."
+    },
+    {
+      "id": "bazooka-man",
+      "name": "Bazooka Man",
+      "kind": "hero",
+      "icon": "target",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "rambo",
+          "name": "Rambo",
+          "enabled": true
+        },
+        {
+          "id": "mechanic-rambo-ii",
+          "name": "Mechanic Rambo II",
+          "enabled": true
+        },
+        {
+          "id": "rocket-man",
+          "name": "Rocket Man",
+          "enabled": true
+        },
+        {
+          "id": "rocket-man-ii",
+          "name": "Rocket Man II",
+          "enabled": true
+        },
+        {
+          "id": "cannoneer",
+          "name": "Cannoneer",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Fire, відкривається на карті колоній): відштовхування та вибухова шкода."
+    },
+    {
+      "id": "knight",
+      "name": "Knight",
+      "kind": "hero",
+      "icon": "sword",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "holy-knight",
+          "name": "Holy Knight",
+          "enabled": true
+        },
+        {
+          "id": "paladin",
+          "name": "Paladin",
+          "enabled": true
+        },
+        {
+          "id": "barbarian",
+          "name": "Barbarian",
+          "enabled": true
+        },
+        {
+          "id": "fire-barbarian",
+          "name": "Fire Barbarian",
+          "enabled": true
+        },
+        {
+          "id": "ice-barbarian",
+          "name": "Ice Barbarian",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой призову (Physical / Fire / Ice): викликає лицарів або варварів для стримування ворогів."
+    },
+    {
+      "id": "architect",
+      "name": "Architect",
+      "kind": "hero",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "careful-architect",
+          "name": "Careful Architect",
+          "enabled": true
+        },
+        {
+          "id": "careful-architect-ii",
+          "name": "Careful Architect II",
+          "enabled": true
+        },
+        {
+          "id": "skilled-architect",
+          "name": "Skilled Architect",
+          "enabled": true
+        },
+        {
+          "id": "skilled-architect-ii",
+          "name": "Skilled Architect II",
+          "enabled": true
+        },
+        {
+          "id": "great-architect",
+          "name": "Great Architect",
+          "enabled": true
+        },
+        {
+          "id": "great-architect-ii",
+          "name": "Great Architect II",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (відкривається на карті колоній): будує захисну стіну перед замком."
+    },
+    {
+      "id": "lisa",
+      "name": "Lisa",
+      "kind": "hero",
+      "icon": "sword",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "fire-lisa",
+          "name": "Fire Lisa (Left)",
+          "enabled": true
+        },
+        {
+          "id": "ice-lisa",
+          "name": "Ice Lisa (Middle)",
+          "enabled": true
+        },
+        {
+          "id": "poison-lisa",
+          "name": "Poison Lisa (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой із трійки відьом (Witch Trio): пасивно та активно викликає скелетів із косою."
+    },
+    {
+      "id": "alice",
+      "name": "Alice",
+      "kind": "hero",
+      "icon": "bow",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "fire-alice",
+          "name": "Fire Alice (Left)",
+          "enabled": true
+        },
+        {
+          "id": "ice-alice",
+          "name": "Ice Alice (Middle)",
+          "enabled": true
+        },
+        {
+          "id": "poison-alice",
+          "name": "Poison Alice (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой із трійки відьом (Witch Trio): викликає скелетів-лучників."
+    },
+    {
+      "id": "dorothy",
+      "name": "Dorothy",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "fire-dorothy",
+          "name": "Fire Dorothy (Left)",
+          "enabled": true
+        },
+        {
+          "id": "ice-dorothy",
+          "name": "Ice Dorothy (Middle)",
+          "enabled": true
+        },
+        {
+          "id": "poison-dorothy",
+          "name": "Poison Dorothy (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой із трійки відьом (Witch Trio): викликає скелетів-магів."
+    },
+    {
+      "id": "druid",
+      "name": "Druid",
+      "kind": "hero",
+      "icon": "shield",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "wolf-druid",
+          "name": "Wolf Druid",
+          "enabled": true
+        },
+        {
+          "id": "wolf-druid-ii",
+          "name": "Wolf Druid II",
+          "enabled": true
+        },
+        {
+          "id": "hawk-druid",
+          "name": "Hawk Druid",
+          "enabled": true
+        },
+        {
+          "id": "hawk-druid-ii",
+          "name": "Hawk Druid II",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой призову (Physical): викликає ентів (підвищують захист замку) та вовків або яструбів."
+    },
+    {
+      "id": "flying-orc",
+      "name": "Flying Orc",
+      "kind": "hero",
+      "icon": "target",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "fire-flying-orc",
+          "name": "Fire Flying Orc",
+          "enabled": true
+        },
+        {
+          "id": "ice-flying-orc",
+          "name": "Ice Flying Orc",
+          "enabled": true
+        },
+        {
+          "id": "poison-flying-orc",
+          "name": "Poison Flying Orc",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой призову (відкривається на карті орчих колоній): атакує повітряні цілі."
+    },
+    {
+      "id": "windy",
+      "name": "Windy",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "ice-windy",
+          "name": "Ice Windy",
+          "enabled": true
+        },
+        {
+          "id": "fire-windy",
+          "name": "Fire Windy",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Ice / Fire): викликає торнадо на полі бою."
+    },
+    {
+      "id": "angel",
+      "name": "Angel",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "angel-ii",
+          "name": "Angel II (Left / Teleport)",
+          "enabled": true
+        },
+        {
+          "id": "angel-iii",
+          "name": "Angel III (Right / Speed Aura)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой призову (Lightning): викликає ангелів, які атакують наземні та повітряні цілі."
+    },
+    {
+      "id": "golem-master",
+      "name": "Golem Master",
+      "kind": "hero",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "mountain-fury",
+          "name": "Mountain Fury (Left)",
+          "enabled": true
+        },
+        {
+          "id": "imperfect-gems",
+          "name": "Imperfect Gems (Middle)",
+          "enabled": true
+        },
+        {
+          "id": "double-attack",
+          "name": "Double Attack (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой призову (Physical): викликає кам’яного голема або самоцвітних големів."
+    },
+    {
+      "id": "succubus",
+      "name": "Succubus",
+      "kind": "hero",
+      "icon": "heart",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "succubus-left",
+          "name": "Succubus Left",
+          "enabled": true
+        },
+        {
+          "id": "succubus-middle",
+          "name": "Succubus Middle",
+          "enabled": true
+        },
+        {
+          "id": "succubus-right",
+          "name": "Succubus Right",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Poison): зачаровує монстрів та завдає отруйної шкоди."
+    },
+    {
+      "id": "elizabeth",
+      "name": "Elizabeth",
+      "kind": "hero",
+      "icon": "bow",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "elizabeth-ii",
+          "name": "Elizabeth II (Left)",
+          "enabled": true
+        },
+        {
+          "id": "elizabeth-iii",
+          "name": "Elizabeth III (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Ice): стріляє та викликає щупальця кракена."
+    },
+    {
+      "id": "orc-band",
+      "name": "Orc Band",
+      "kind": "hero",
+      "icon": "shield",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "orc-band-ii",
+          "name": "Orc Band II",
+          "enabled": true
+        },
+        {
+          "id": "orc-band-iii",
+          "name": "Orc Band III",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 21 (відкривається на карті орчих колоній). Збільшує кількість монстрів у хвилі."
+    },
+    {
+      "id": "defender",
+      "name": "Defender",
+      "kind": "hero",
+      "icon": "shield",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "blue-defender",
+          "name": "Blue Defender",
+          "enabled": true
+        },
+        {
+          "id": "blue-defender-ii",
+          "name": "Blue Defender II",
+          "enabled": true
+        },
+        {
+          "id": "red-defender",
+          "name": "Red Defender",
+          "enabled": true
+        },
+        {
+          "id": "red-defender-ii",
+          "name": "Red Defender II",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 99 (до 10 000+ з Old Statue). Підвищує захист замку або атаку веж."
+    },
+    {
+      "id": "goblin",
+      "name": "Goblin",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "goblin-left",
+          "name": "Goblin (Left)",
+          "enabled": true
+        },
+        {
+          "id": "dr-goblin",
+          "name": "Dr. Goblin",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Fire): підриває ворогів динамітом (TNT)."
+    },
+    {
+      "id": "alchemist",
+      "name": "Alchemist",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "frog-prince",
+          "name": "Frog Prince (Left)",
+          "enabled": true
+        },
+        {
+          "id": "alchemist-right",
+          "name": "Alchemist (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 21 (до 10 000+ з Old Statue). Перетворює монстрів на жаб, які дають бонусне золото."
+    },
+    {
+      "id": "rogue",
+      "name": "Rogue",
+      "kind": "hero",
+      "icon": "sword",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "rogue-left",
+          "name": "Rogue (Left)",
+          "enabled": true
+        },
+        {
+          "id": "rogue-right",
+          "name": "Rogue (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Poison): масова атака кинджалами та викрадення золота."
+    },
+    {
+      "id": "stone",
+      "name": "Stone",
+      "kind": "hero",
+      "icon": "castle",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "stone-left",
+          "name": "Stone (Lvl 11)",
+          "enabled": true
+        },
+        {
+          "id": "stone-right",
+          "name": "Stone (Lvl 21)",
+          "enabled": true
+        }
+      ],
+      "notes": "Базовий ліміт рівня: 21 (до 10 000+ з Old Statue). Додає +1 або +2 додаткові слоти для зовнішніх веж та прискорює їх атаку."
+    },
+    {
+      "id": "poseidon",
+      "name": "Poseidon",
+      "kind": "hero",
+      "icon": "bolt",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "poseidon-left",
+          "name": "Poseidon (Left)",
+          "enabled": true
+        },
+        {
+          "id": "poseidon-right",
+          "name": "Poseidon (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Ice): атакує водяними хвилями та списами."
+    },
+    {
+      "id": "ice-sorceress",
+      "name": "Ice Sorceress",
+      "kind": "hero",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "ice-sorceress-left",
+          "name": "Ice Sorceress (Left)",
+          "enabled": true
+        },
+        {
+          "id": "ice-sorceress-right",
+          "name": "Ice Sorceress (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Ice): масова крижана атака та контроль."
+    },
+    {
+      "id": "ignis",
+      "name": "Ignis",
+      "kind": "hero",
+      "icon": "bow",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "ignis-left",
+          "name": "Ignis (Left)",
+          "enabled": true
+        },
+        {
+          "id": "ignis-right",
+          "name": "Ignis (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Fire, доданий у новіших патчах): вогняна лучниця з бонусом Archer Trio."
+    },
+    {
+      "id": "tinker",
+      "name": "Tinker",
+      "kind": "hero",
+      "icon": "hammer",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [
+        {
+          "id": "tinker-left",
+          "name": "Tinker (Left)",
+          "enabled": true
+        },
+        {
+          "id": "tinker-right",
+          "name": "Tinker (Right)",
+          "enabled": true
+        }
+      ],
+      "notes": "Герой (Poison, доданий у новіших патчах): масова отруйна атака."
+    },
+    {
+      "id": "cannon-castle",
+      "name": "Cannon Castle",
+      "kind": "castle-part",
+      "icon": "target",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Верхня частина замку (Fire): гарматна атака по площі. Прокачується за кристали."
+    },
+    {
+      "id": "minigun-castle",
+      "name": "Minigun Castle",
+      "kind": "castle-part",
+      "icon": "target",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Верхня частина замку (Physical): швидкострільна кулеметна атака. Прокачується за кристали."
+    },
+    {
+      "id": "poison-castle",
+      "name": "Poison Castle",
+      "kind": "castle-part",
+      "icon": "spark",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Верхня частина замку (Poison): отруйна гарматна атака по площі. Прокачується за кристали."
+    },
+    {
+      "id": "ballista",
+      "name": "Ballista",
+      "kind": "castle-part",
+      "icon": "bow",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Верхня частина замку (Physical): стріляє гігантськими стрілами, підвищена шкода по повітряних цілях. Прокачується за кристали."
+    },
+    {
+      "id": "frozen-castle",
+      "name": "Frozen Castle",
+      "kind": "castle-part",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Верхня частина замку (Cold): крижана атака по площі. Прокачується за кристали."
+    },
+    {
+      "id": "gold-castle",
+      "name": "Gold Castle",
+      "kind": "castle-part",
+      "icon": "castle",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Верхня частина замку (базовий макс. рівень — 99): збільшує бонус золота для ряду героїв на цьому поверсі."
+    },
+    {
+      "id": "stone-castle-base",
+      "name": "Stone Castle (Base)",
+      "kind": "castle-base",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Основа замку (базовий макс. рівень — 99): підвищує фізичну шкоду."
+    },
+    {
+      "id": "fire-castle-base",
+      "name": "Fire Castle (Base)",
+      "kind": "castle-base",
+      "icon": "spark",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Основа замку (базовий макс. рівень — 99): підвищує вогняну шкоду."
+    },
+    {
+      "id": "poison-castle-base",
+      "name": "Poison Castle (Base)",
+      "kind": "castle-base",
+      "icon": "spark",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Основа замку: викликає отруйні колючки біля входу та підвищує отруйну шкоду."
+    },
+    {
+      "id": "lightning-castle-base",
+      "name": "Lightning Castle (Base)",
+      "kind": "castle-base",
+      "icon": "bolt",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Основа замку (базовий макс. рівень — 99): підвищує електричну шкоду."
+    },
+    {
+      "id": "frozen-castle-base",
+      "name": "Frozen Castle (Base)",
+      "kind": "castle-base",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Основа замку (базовий макс. рівень — 99): підвищує крижану шкоду."
+    },
+    {
+      "id": "worm",
+      "name": "Worm",
+      "kind": "tower",
+      "icon": "target",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Зовнішня вежа (базова форма для Death Worm / Death Worm II): відновлює MP при ударах."
+    },
+    {
+      "id": "thorn-worm",
+      "name": "Thorn Worm",
+      "kind": "tower",
+      "icon": "target",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Зовнішня вежа (Poison): атакує ворогів по площі."
+    },
+    {
+      "id": "flame-tower",
+      "name": "Flame Tower",
+      "kind": "tower",
+      "icon": "spark",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Зовнішня вежа (Fire, промоушени в грі: Burning Tower → Burning Tower II)."
+    },
+    {
+      "id": "cannon",
+      "name": "Cannon",
+      "kind": "tower",
+      "icon": "target",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Зовнішня вежа (Fire): гарматна атака по наземних ворогах."
+    },
+    {
+      "id": "turret",
+      "name": "Turret",
+      "kind": "tower",
+      "icon": "target",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Зовнішня вежа (Fire): атакує виключно повітряні цілі."
+    },
+    {
+      "id": "barracks",
+      "name": "Barracks",
+      "kind": "tower",
+      "icon": "sword",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Зовнішня вежа (Physical, промоушени в грі: Offensive Barracks / Defensive Barracks): викликає ополченців."
+    },
+    {
+      "id": "tree",
+      "name": "Tree",
+      "kind": "tower",
+      "icon": "up",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Зовнішня вежа (базовий макс. рівень — 21; гілки Crystal Tree / Golden Tree): бонус до EXP та видобуток золота або кристалів."
+    },
+    {
+      "id": "trophy",
+      "name": "Trophy",
+      "kind": "tower",
+      "icon": "up",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Зовнішня вежа (базовий макс. рівень — 21): бонус до отримуваного золота (+35%)."
+    },
+    {
+      "id": "uni-guild",
+      "name": "Uni Guild",
+      "kind": "building",
+      "icon": "castle",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "crystals",
+      "promotions": [],
+      "notes": "Міська будівля за замком (купується за 200 кристалів): одночасно підвищує атаку героїв і Town Archers."
+    },
+    {
+      "id": "spring-water",
+      "name": "Spring Water",
+      "kind": "building",
+      "icon": "clock",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Міська будівля за замком: зменшує час перезарядки здібностей (-15%)."
+    },
+    {
+      "id": "bar",
+      "name": "Bar",
+      "kind": "building",
+      "icon": "sword",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Міська будівля за замком: подвоює кількість викликаних юнітів-людей."
+    },
+    {
+      "id": "mine",
+      "name": "Mine",
+      "kind": "building",
+      "icon": "hammer",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Міська будівля за замком: збільшує видобуток золота робітниками (+10%)."
+    },
+    {
+      "id": "mana-henge",
+      "name": "Mana Henge",
+      "kind": "building",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Міська будівля за замком: прискорює відновлення MP."
+    },
+    {
+      "id": "tower-building",
+      "name": "Tower (Building)",
+      "kind": "building",
+      "icon": "target",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Міська будівля «Tower» за замком: підвищує атаку зовнішніх веж (+20%)."
+    },
+    {
+      "id": "forge",
+      "name": "Forge",
+      "kind": "building",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Міська будівля за замком: збільшує запас здоров’я (HP) замку."
+    },
+    {
+      "id": "altar-of-tree",
+      "name": "Altar of Tree",
+      "kind": "altar",
+      "icon": "up",
+      "color": "teal",
+      "enabled": true,
       "maxLevel": null,
       "currencyId": null,
       "promotions": [],
-      "notes": "Початкова назва з опису власника; цілі та межі рівнів налаштовуються вручну."
+      "notes": "Вівтар за замком (прокачується за контракти): пасивний бонус до EXP."
+    },
+    {
+      "id": "altar-of-healing",
+      "name": "Altar of Healing",
+      "kind": "altar",
+      "icon": "heart",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Вівтар за замком (прокачується за контракти): відновлює HP та MP замку."
+    },
+    {
+      "id": "altar-of-greed",
+      "name": "Altar of Greed",
+      "kind": "altar",
+      "icon": "up",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Вівтар за замком (прокачується за контракти): бонус до золота."
+    },
+    {
+      "id": "altar-of-ice",
+      "name": "Altar of Ice",
+      "kind": "altar",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Вівтар за замком (прокачується за контракти): заморожує наземних монстрів."
+    },
+    {
+      "id": "altar-of-tower",
+      "name": "Altar of Tower",
+      "kind": "altar",
+      "icon": "target",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Вівтар за замком (прокачується за контракти): підсилює вежі."
+    },
+    {
+      "id": "altar-of-sword",
+      "name": "Altar of Sword",
+      "kind": "altar",
+      "icon": "sword",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Вівтар за замком (прокачується за контракти): підсилює атаку героїв."
+    },
+    {
+      "id": "altar-of-arrow",
+      "name": "Altar of Arrow",
+      "kind": "altar",
+      "icon": "bow",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Вівтар за замком (прокачується за контракти): підсилює шкоду Town Archers."
+    },
+    {
+      "id": "altar-of-falcon",
+      "name": "Altar of Falcon",
+      "kind": "altar",
+      "icon": "bow",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Вівтар за замком (прокачується за контракти): підсилює швидкість атаки Town Archers."
+    },
+    {
+      "id": "altar-of-death",
+      "name": "Altar of Death",
+      "kind": "altar",
+      "icon": "bolt",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": null,
+      "currencyId": null,
+      "promotions": [],
+      "notes": "Вівтар за замком (прокачується за контракти): завдає шкоди всім монстрам."
+    },
+    {
+      "id": "cursed-knife",
+      "name": "Cursed Knife",
+      "kind": "treasure-weapon",
+      "icon": "sword",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (зброя): значно підвищує шанс критичного удару та швидкість атаки Town Archers (прокачка до +10)."
+    },
+    {
+      "id": "sharp-arrow",
+      "name": "Sharp Arrow",
+      "kind": "treasure",
+      "icon": "bow",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): підвищує шанс критичного удару Town Archers (прокачка до +10)."
+    },
+    {
+      "id": "flame-bow",
+      "name": "Flame Bow",
+      "kind": "treasure-weapon",
+      "icon": "bow",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (зброя): додає вогняну шкоду стрілам Town Archers (прокачка до +10)."
+    },
+    {
+      "id": "frozen-bow",
+      "name": "Frozen Bow",
+      "kind": "treasure-weapon",
+      "icon": "bow",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (зброя): стріли Town Archers сповільнюють ворогів (прокачка до +10)."
+    },
+    {
+      "id": "thorn-bow",
+      "name": "Thorn Bow",
+      "kind": "treasure-weapon",
+      "icon": "bow",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (зброя): підвищує шанс критичного удару героїв та шкоду Town Archers (прокачка до +10)."
+    },
+    {
+      "id": "poison-bow",
+      "name": "Poison Bow",
+      "kind": "treasure-weapon",
+      "icon": "bow",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (зброя): додає отруйну шкоду стрілам Town Archers (прокачка до +10)."
+    },
+    {
+      "id": "sling",
+      "name": "Sling",
+      "kind": "treasure-weapon",
+      "icon": "target",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (зброя): підвищує пробивну здатність Town Archers (прокачка до +10)."
+    },
+    {
+      "id": "power-glove",
+      "name": "Power Glove",
+      "kind": "treasure",
+      "icon": "shield",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): підвищує загальну атаку всіх юнітів (прокачка до +10)."
+    },
+    {
+      "id": "mechanic-quiver",
+      "name": "Mechanic Quiver",
+      "kind": "treasure",
+      "icon": "bow",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): підвищує швидкість атаки Town Archers (прокачка до +10)."
+    },
+    {
+      "id": "worthless-coin",
+      "name": "Worthless Coin",
+      "kind": "treasure",
+      "icon": "clock",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": 1,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): безкоштовний автобій (Free Auto Battle) без отримання золота з хвиль або +15% часу автобою (без прокачки рівня)."
+    },
+    {
+      "id": "bronze-piece",
+      "name": "Bronze Piece",
+      "kind": "treasure",
+      "icon": "up",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): збільшує бонус отримуваного золота (прокачка до +10)."
+    },
+    {
+      "id": "old-coin",
+      "name": "Old Coin",
+      "kind": "treasure",
+      "icon": "up",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): збільшує бонус отримуваного золота (прокачка до +10)."
+    },
+    {
+      "id": "gold-bar",
+      "name": "Gold Bar",
+      "kind": "treasure",
+      "icon": "up",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): збільшує бонус отримуваного золота (прокачка до +10)."
+    },
+    {
+      "id": "golden-heart",
+      "name": "Golden Heart",
+      "kind": "treasure",
+      "icon": "heart",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): додаткове золото при критичних ударах по монстрах (прокачка до +10)."
+    },
+    {
+      "id": "golden-pickaxe",
+      "name": "Golden Pickaxe",
+      "kind": "treasure",
+      "icon": "hammer",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): збільшує видобуток золота робітниками (прокачка до +10)."
+    },
+    {
+      "id": "iron-wheel",
+      "name": "Iron Wheel",
+      "kind": "treasure",
+      "icon": "clock",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, знаходиться на карті колоній): прискорює доставку золота з колоній (прокачка до +10)."
+    },
+    {
+      "id": "whip",
+      "name": "Whip",
+      "kind": "treasure",
+      "icon": "sword",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, знаходиться на карті колоній): збільшує дохід золота з колоній (прокачка до +10)."
+    },
+    {
+      "id": "horn",
+      "name": "Horn",
+      "kind": "treasure",
+      "icon": "clock",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, купується за 50 кристалів): прискорює рух монстрів на хвилі (прокачка до +10)."
+    },
+    {
+      "id": "crystal-bundle",
+      "name": "Crystal Bundle",
+      "kind": "treasure",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): збільшує максимальний ліміт білих кристалів (+20 на макс. рівні) (прокачка до +10)."
+    },
+    {
+      "id": "skull-ring",
+      "name": "Skull Ring",
+      "kind": "treasure",
+      "icon": "spark",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): підвищує шкоду викликаних юнітів (summoned units) (прокачка до +10)."
+    },
+    {
+      "id": "soul-ring",
+      "name": "Soul Ring",
+      "kind": "treasure",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, знаходиться на карті колоній): підвищує відновлення MP (прокачка до +10)."
+    },
+    {
+      "id": "devil-heart",
+      "name": "Devil Heart",
+      "kind": "treasure",
+      "icon": "heart",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): підвищує HP викликаних юнітів (прокачка до +10)."
+    },
+    {
+      "id": "cursed-heart",
+      "name": "Cursed Heart",
+      "kind": "treasure",
+      "icon": "heart",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): вибухова шкода при критичних ударах (прокачка до +10)."
+    },
+    {
+      "id": "frozen-heart",
+      "name": "Frozen Heart",
+      "kind": "treasure",
+      "icon": "heart",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, знаходиться на карті колоній): підвищує шкоду по заморожених монстрах (прокачка до +10)."
+    },
+    {
+      "id": "bravery-helmet",
+      "name": "Bravery Helmet",
+      "kind": "treasure",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): знижує час перезарядки виклику для героїв-самонерів (прокачка до +10)."
+    },
+    {
+      "id": "ancient-leaf",
+      "name": "Ancient Leaf",
+      "kind": "treasure",
+      "icon": "up",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): підвищує отримуваний досвід (EXP) (прокачка до +10)."
+    },
+    {
+      "id": "broken-shield",
+      "name": "Broken Shield",
+      "kind": "treasure",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): підвищує захист замку (прокачка до +10)."
+    },
+    {
+      "id": "unicorn-shield",
+      "name": "Unicorn Shield",
+      "kind": "treasure",
+      "icon": "shield",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): знижує критичну шкоду, яку отримує замок (прокачка до +10)."
+    },
+    {
+      "id": "web",
+      "name": "Web",
+      "kind": "treasure",
+      "icon": "shield",
+      "color": "slate",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): знижує шкоду від ворожих далекобійних атак (баліст/катапульт) (прокачка до +10)."
+    },
+    {
+      "id": "bottomless-potion",
+      "name": "Bottomless Potion",
+      "kind": "treasure",
+      "icon": "heart",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): збільшує максимальний запас HP та MP замку (прокачка до +10)."
+    },
+    {
+      "id": "bottomless-red-potion",
+      "name": "Bottomless Red Potion",
+      "kind": "treasure",
+      "icon": "heart",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): регенерація HP замку (прокачка до +10)."
+    },
+    {
+      "id": "red-potion",
+      "name": "Red Potion",
+      "kind": "treasure",
+      "icon": "heart",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): збільшує максимальний запас HP замку (прокачка до +10)."
+    },
+    {
+      "id": "blue-potion",
+      "name": "Blue Potion",
+      "kind": "treasure",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар): збільшує максимальний запас MP замку (прокачка до +10)."
+    },
+    {
+      "id": "ruby",
+      "name": "Ruby",
+      "kind": "treasure",
+      "icon": "spark",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, знаходиться на карті колоній): викликає вогняного самоцвітного голема (Fire Golem) (прокачка до +10)."
+    },
+    {
+      "id": "sapphire",
+      "name": "Sapphire",
+      "kind": "treasure",
+      "icon": "spark",
+      "color": "blue",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, знаходиться на карті колоній): викликає крижаного самоцвітного голема (Ice Golem) (прокачка до +10)."
+    },
+    {
+      "id": "topaz",
+      "name": "Topaz",
+      "kind": "treasure",
+      "icon": "bolt",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, знаходиться на карті колоній): викликає електричного самоцвітного голема (Lightning Golem) (прокачка до +10)."
+    },
+    {
+      "id": "emerald",
+      "name": "Emerald",
+      "kind": "treasure",
+      "icon": "spark",
+      "color": "teal",
+      "enabled": true,
+      "maxLevel": 10,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, знаходиться на карті колоній): викликає отруйного самоцвітного голема (Poison Golem) (прокачка до +10)."
+    },
+    {
+      "id": "strange-chest",
+      "name": "Strange Chest",
+      "kind": "treasure",
+      "icon": "castle",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 1,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, купується за 60 кристалів): бонус у режимі Hell Mode (без прокачки рівня)."
+    },
+    {
+      "id": "sealed-soul",
+      "name": "Sealed Soul",
+      "kind": "treasure",
+      "icon": "spark",
+      "color": "violet",
+      "enabled": true,
+      "maxLevel": 1,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, купується за 50 кристалів): швидкість атаки у проклятому режимі (без прокачки рівня)."
+    },
+    {
+      "id": "strange-key",
+      "name": "Strange Key",
+      "kind": "treasure",
+      "icon": "target",
+      "color": "amber",
+      "enabled": true,
+      "maxLevel": 1,
+      "currencyId": "gold",
+      "promotions": [],
+      "notes": "Скарб (аксесуар, купується за 99 кристалів): +1% шанс додаткового предмета в підземеллях (Dungeons) (без прокачки рівня)."
     }
   ]
 }
