@@ -1,15 +1,19 @@
 import { clone, initialState, demoProfile, newProfile, validateState, validatePreset, validateProfile, numberValue,
   analyze as coreAnalyze, sortUpgrades, compareSnapshots, entriesFor, CORE_UNIT_IDS, ensureCoreEntries } from './core.js';
 
-import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, slotUsage, validateDeck, minLevel, levelLimit, migrateV1 } from './catalog.js';
+import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, supportsLevel, slotUsage, validateDeck, minLevel, levelLimit, migrateV1 } from './catalog.js';
 import { createAdmin } from './admin.js';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => n === null || n === undefined ? '—' : new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 }).format(n);
 const isTreasureUnit = u => ['treasure', 'treasure-weapon'].includes(u?.kind);
-const fmtLevel = (n, u) => n === null || n === undefined ? '—' : (isTreasureUnit(u) && n > 0 && u?.maxLevel > 1 ? `+${fmt(n)}` : fmt(n));
-const levelCapLabel = u => u?.id === 'devil-horn' ? ' (+1…+5)' : u?.maxLevel === 1 && isTreasureUnit(u) ? ' (без прокачки)' : u?.maxLevel === null || u?.maxLevel === undefined ? '' : ` (max ${isTreasureUnit(u) ? `+${fmt(u.maxLevel)}` : fmt(u.maxLevel)})`;
+const isFixedCapOnlyUnit = u => isTreasureUnit(u) || u?.kind === 'altar';
+const isMaxedUnit = (u, lvl) => u?.maxLevel !== null && u?.maxLevel !== undefined && lvl !== null && lvl !== undefined && lvl >= u.maxLevel;
+const isOverviewUnit = u => !!u && !isCoreUnit(u.id) && !['building', 'treasure', 'treasure-weapon'].includes(u.kind);
+const fmtLevel = (n, u) => !supportsLevel(u) ? 'Без рівня' : n === null || n === undefined ? '—' : (isTreasureUnit(u) && n > 0 && u?.maxLevel > 1 ? `+${fmt(n)}` : fmt(n));
+const levelCapLabel = u => !supportsLevel(u) ? ' (без прокачки)' : u?.id === 'devil-horn' ? ' (+1…+5)' : u?.maxLevel === null || u?.maxLevel === undefined ? '' : ` (max ${isTreasureUnit(u) ? `+${fmt(u.maxLevel)}` : fmt(u.maxLevel)})`;
+const rowOrderGroup = (r, u) => !supportsLevel(u) ? 4 : isMaxedUnit(u, r?.current) ? 3 : (!r || ['none', 'optional'].includes(r.mode)) ? 2 : ['ready', 'over'].includes(r.status) ? 1 : 0;
 const ratio = n => n === null || n === undefined ? '—' : new Intl.NumberFormat('en-US', { maximumFractionDigits: 5 }).format(n);
 const date = value => new Date(value).toLocaleString('uk-UA', { dateStyle: 'medium', timeStyle: 'short' });
 const signed = n => n === null ? '—' : `${n > 0 ? '+' : ''}${fmt(n)}`;
@@ -122,7 +126,8 @@ function dashboard() {
   const p = profile(), preset = active(), a = analyze(preset, p), upgrades = sortUpgrades(a.rows, sort), list = presets();
   const castleRow = a.rows.find(r => r.unitId === 'castle');
   const taRow = a.rows.find(r => r.unitId === 'town-archers');
-  const deckRows = a.rows.filter(r => !isCoreUnit(r.unitId));
+  const allDeckRows = a.rows.filter(r => !isCoreUnit(r.unitId));
+  const deckRows = allDeckRows.filter(r => isOverviewUnit(unitById(catalog, r.unitId))).sort((x, y) => rowOrderGroup(x, unitById(catalog, x.unitId)) - rowOrderGroup(y, unitById(catalog, y.unitId)) || x.priority - y.priority);
   const needs = deckRows.filter(r => r.deficit > 0).length, reached = deckRows.filter(r => ['ready', 'over'].includes(r.status)).length;
   const readiness = a.readiness === null ? '—' : Math.floor(a.readiness);
   const visible = deckRows.filter(r => filter === 'all' || (filter === 'attention' ? r.deficit > 0 : filter === 'ready' ? ['ready', 'over'].includes(r.status) : r.mode === 'none' || r.mode === 'optional'));
@@ -135,7 +140,7 @@ function dashboard() {
       <div class="stat-card readiness-stat"><div><div class="stat-label">ВІДПОВІДНІСТЬ ЦІЛЯМ</div><div class="stat-value">${readiness}<small>${a.readiness === null ? '' : '%'}</small></div><div class="stat-foot">${a.known} / ${a.total} цілей · ${list.length ? `<label class="sr-only" for="preset-select">Обрати пресет</label><select id="preset-select" class="inline-select">${list.map(x => `<option value="${escape(x.id)}" ${x.id === preset.id ? 'selected' : ''}>${escape(x.name)}</option>`).join('')}</select>` : `<button class="text-button" data-action="new-preset">+ Створити пресет</button>`}</div></div><div class="ring" style="--progress:${a.readiness ?? 0}"><span>${icon('shield')}</span></div></div>
     </section>
     ${state.migrationNotes?.length ? `<div class="notice amber-note"><span>Дані перенесено на модель базових героїв. <a href="#data">Переглянути звіт перенесення (${state.migrationNotes.length})</a></span></div>` : ''}
-    <section class="roster-coverage"><strong>Набір цілей · заповнення слотів</strong>${slotSummary(deckRows)}<p>Це може бути частковий список для відстеження, а не повна ігрова колода. Ліміти налаштовуються в <a href="#admin">адмінпанелі</a>.</p></section>
+    <section class="roster-coverage"><strong>Набір цілей · заповнення слотів</strong>${slotSummary(allDeckRows)}<p>Це може бути частковий список для відстеження, а не повна ігрова колода. Ліміти налаштовуються в <a href="#admin">адмінпанелі</a>.</p></section>
     ${a.rows.some(r=>r.promotionMismatch || r.targetAboveCap) ? '<div class="notice amber-note">Перевірте promotions або цілі понад задану межу рівня. Такі записи не потрапляють у чергу прокачки; загальний відсоток приховано.</div>' : ''}
     ${preset.status === 'archived' ? '<div class="notice amber-note">Архівний пресет 2022 року. Його актуальність для сучасної meta не підтверджена.</div>' : ''}
     <div class="dashboard-grid">
@@ -158,21 +163,22 @@ function dashboard() {
 function unitCard(r) {
   const percentage = r.progress === null ? '—' : `${Math.round(r.progress * 100)}%`;
   const u = unitById(catalog, r.unitId);
+  const hasLevel = supportsLevel(u);
   const roleLine = supportsRole(u) ? `${escape(r.role)}${r.promotion ? ` <span>·</span> ціль: ${escape(r.promotion)}` : ''}` : (r.promotion ? `ціль: ${escape(r.promotion)}` : '');
   return `<article class="unit-card ${r.status}">
-    <div class="unit-card-top">${avatar(r)}<span class="badge ${r.status}"><span class="badge-dot"></span>${statusLabels[r.status]}</span></div>
+    <div class="unit-card-top">${avatar(r)}<span class="badge ${r.status}"><span class="badge-dot"></span>${!hasLevel ? 'Без прокачки' : statusLabels[r.status]}</span></div>
     <h3>${escape(r.name)}</h3>${roleLine ? `<div class="unit-role">${roleLine}</div>` : ''}
     ${r.promotion ? `<div class="promotion-status ${r.promotionMismatch?'warn':''}">Зараз: ${escape(r.actualPromotion || 'не обрано')}</div>` : ''}
     ${r.targetAboveCap?`<div class="promotion-status warn">Ціль перевищує max ${fmtLevel(r.maxLevel, u)}</div>`:''}
     ${r.currency?`<div class="unit-currency">Валюта: ${escape(r.currency)}</div>`:''}
-    <div class="level-line"><strong>${fmtLevel(r.current, u)}</strong><button class="text-button" data-action="level" data-id="${escape(r.unitId)}" aria-label="Змінити рівень ${escape(r.name)}">${icon('edit')}</button></div>
-    ${r.mode === 'none' || r.mode === 'optional' ? `<div class="no-target">${icon('shield')} ${r.mode === 'optional' ? 'Опціональний юніт' : 'Ціль визначається вашим білдом'}</div><div class="unit-bottom"><span>Числову ціль не задано</span><button class="text-button" data-action="details" data-id="${escape(r.unitId)}" aria-label="Примітка для ${escape(r.name)}">${icon('info')}</button></div>` :
+    ${hasLevel ? `<div class="level-line"><strong>${fmtLevel(r.current, u)}</strong><button class="text-button" data-action="level" data-id="${escape(r.unitId)}" aria-label="Змінити рівень ${escape(r.name)}">${icon('edit')}</button></div>` : `<div class="level-line"><strong class="muted">Рівень не прокачується</strong></div>`}
+    ${!hasLevel ? `<div class="no-target">${icon('shield')} Юніт без рівнів прокачки</div><div class="unit-bottom"><span>Без рівня</span><button class="text-button" data-action="details" data-id="${escape(r.unitId)}" aria-label="Примітка для ${escape(r.name)}">${icon('info')}</button></div>` : r.mode === 'none' || r.mode === 'optional' ? `<div class="no-target">${icon('shield')} ${r.mode === 'optional' ? 'Опціональний юніт' : 'Ціль визначається вашим білдом'}</div><div class="unit-bottom"><span>Числову ціль не задано</span><button class="text-button" data-action="details" data-id="${escape(r.unitId)}" aria-label="Примітка для ${escape(r.name)}">${icon('info')}</button></div>` :
       `<div class="target-line"><span>Ціль <b>${fmtLevel(r.target, u)}</b></span><strong>${percentage}</strong></div><div class="progress ${r.status}" role="progressbar" aria-label="Відповідність цілі ${escape(r.name)}" ${r.progress === null ? '' : `aria-valuenow="${Math.min(100, Math.round(r.progress * 100))}"`} aria-valuemin="0" aria-valuemax="100"><span style="width:${r.progress === null ? 0 : Math.min(100, r.progress * 100)}%"></span></div>
       <div class="unit-bottom"><span class="${r.status}">${r.deficit === null ? 'Введіть хвилю та рівень' : r.deficit > 0 ? `↗ +${fmt(r.deficit)} до цілі` : r.difference > 0 ? `✓ +${fmt(r.difference)} вище цілі` : '✓ Рекомендовану ціль досягнуто'}</span><span>${r.mode === 'ratio' ? `× ${ratio(r.value)}` : 'Fixed'}</span></div>`}
   </article>`;
 }
 function tableView(rows) {
-  return `<div class="table-wrap"><table><thead><tr><th>Юніт</th><th>Поточний</th><th>Ціль</th><th>Ratio зараз</th><th>Різниця</th><th>Статус</th></tr></thead><tbody>${rows.map(r => { const u = unitById(catalog, r.unitId); return `<tr><th><button class="text-button" data-action="level" data-id="${escape(r.unitId)}">${escape(r.name)}</button></th><td>${fmtLevel(r.current, u)}</td><td>${fmtLevel(r.target, u)}</td><td>${ratio(r.actualRatio)}</td><td>${signed(r.difference)}</td><td><span class="badge ${r.status}">${statusLabels[r.status]}</span></td></tr>`; }).join('')}</tbody></table></div>`;
+  return `<div class="table-wrap"><table><thead><tr><th>Юніт</th><th>Поточний</th><th>Ціль</th><th>Ratio зараз</th><th>Різниця</th><th>Статус</th></tr></thead><tbody>${rows.map(r => { const u = unitById(catalog, r.unitId); return `<tr><th>${supportsLevel(u) ? `<button class="text-button" data-action="level" data-id="${escape(r.unitId)}">${escape(r.name)}</button>` : escape(r.name)}</th><td>${fmtLevel(r.current, u)}</td><td>${fmtLevel(r.target, u)}</td><td>${ratio(r.actualRatio)}</td><td>${signed(r.difference)}</td><td><span class="badge ${r.status}">${!supportsLevel(u) ? 'Без прокачки' : statusLabels[r.status]}</span></td></tr>`; }).join('')}</tbody></table></div>`;
 }
 function presetPage() {
   if (draft) return editorPage();
@@ -216,7 +222,7 @@ function editorPage() {
         ${roleControl(r.unitId,r.roleId,'data-field="roleId"','Роль')}
         ${promotionControl(r.unitId,r.promotionId,'data-field="promotionId"','Рекомендований promotion')}
         ${!supportsPromotion(u)?'<div class="no-promotion">Без налаштованих promotions</div>':''}
-        ${isTreasureUnit(u) ? (u.maxLevel > 1 ? `<label>Рівень${levelCapLabel(u)}<input data-field="value" type="number" value="${r.value ?? ''}" min="${minLevel(u) || 1}" max="${levelLimit(u)}" step="1" placeholder="Без цілі"></label>` : '<div class="no-promotion">Рівень не прокачується</div>') : `<label>Тип цілі<select data-field="mode">${options(catalog.targetModes,r.mode)}</select></label>
+        ${!supportsLevel(u) ? '<div class="no-promotion">Рівень не прокачується</div>' : isFixedCapOnlyUnit(u) ? `<label>Рівень${levelCapLabel(u)}<input data-field="value" type="number" value="${r.value ?? ''}" min="${minLevel(u) || 1}" max="${levelLimit(u)}" step="1" placeholder="Без цілі"></label>` : `<label>Тип цілі<select data-field="mode">${options(catalog.targetModes,r.mode)}</select></label>
         <label>${r.mode==='ratio'?'Ratio':r.mode==='fixed'?`Рівень${levelCapLabel(u)}`:'Числова ціль'}<input data-field="value" type="number" value="${r.value ?? ''}" min="${r.mode==='ratio'?'0.000001':minLevel(u)||1}" max="${r.mode==='ratio'?'100':levelLimit(u)}" step="${r.mode==='ratio'?'any':'1'}" ${['none','optional'].includes(r.mode)?'disabled':'required'}></label>`}
         <label class="entry-note">Примітка<textarea data-field="notes" maxlength="2000" rows="2">${escape(r.notes)}</textarea></label>
       </div></fieldset>`; }).join('')}</div>
@@ -274,11 +280,21 @@ function startDialog() {
 }
 function profileDialog() {
   const p = demo ? clone(state.profile) : clone(profile());
+  const a = analyze(active(), p);
+  const rowMap = new Map(a.rows.map(r => [r.unitId, r]));
   const ids=[...new Set([...entriesFor(active(),0).entries.map(e=>e.unitId),...Object.keys(p.levels)])].filter(id => !isCoreUnit(id));
-  const list=ids.map(id=>unitById(catalog,id)).filter(Boolean);
+  const list=ids.map(id=>unitById(catalog,id)).filter(u => {
+    if (!u) return false;
+    const canUpdateLevel = supportsLevel(u) && !isMaxedUnit(u, p.levels[u.id]);
+    return canUpdateLevel || supportsPromotion(u);
+  }).sort((u1, u2) => {
+    const r1 = rowMap.get(u1.id) ?? { mode: 'none', current: p.levels[u1.id] ?? null, status: 'untargeted', priority: 999 };
+    const r2 = rowMap.get(u2.id) ?? { mode: 'none', current: p.levels[u2.id] ?? null, status: 'untargeted', priority: 999 };
+    return rowOrderGroup(r1, u1) - rowOrderGroup(r2, u2) || (r1.priority ?? 999) - (r2.priority ?? 999);
+  });
   const castleUnit = unitById(catalog, 'castle');
   const taUnit = unitById(catalog, 'town-archers');
-  showDialog('Оновити прогрес', `<form id="profile-form"><p class="muted">Основні стати (Хвиля, Базовий замок, Town Archers) доступні зверху. Для героїв оберіть фактичну гілку зі списку; порожній рівень — «немає даних».</p><div class="form-grid cols-4"><label>Назва профілю<input name="name" value="${escape(p.name)}" maxlength="100" required></label><label>Поточна хвиля<input name="wave" type="number" min="1" max="1000000000" step="1" value="${p.wave ?? ''}" placeholder="Немає даних"></label><label>Рівень замку (Castle)<input type="number" name="level:castle" value="${p.levels.castle ?? ''}" min="0" max="${levelLimit(castleUnit)}" step="1" placeholder="Немає даних"></label><label>Town Archers (TA)<input type="number" name="level:town-archers" value="${p.levels['town-archers'] ?? ''}" min="0" max="${levelLimit(taUnit)}" step="1" placeholder="Немає даних"></label></div><div class="profile-unit-list">${list.map(u=>`<div class="profile-unit"><div><strong>${escape(u.name)}</strong><small>${escape(catalog.categories.find(c=>c.id===u.kind)?.name ?? '')}${u.currencyId?` · ${escape(catalog.currencies.find(c=>c.id===u.currencyId)?.name ?? '')}`:''}</small></div><label>Рівень${levelCapLabel(u)}<input type="number" name="level:${u.id}" value="${p.levels[u.id] ?? ''}" min="${minLevel(u)}" max="${levelLimit(u)}" step="1" placeholder="Немає даних"></label>${promotionControl(u.id,p.promotions[u.id],`name="promotion:${u.id}"`,'Фактичний promotion')}</div>`).join('')}</div><p class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-action="close-modal">Скасувати</button><button class="button primary" type="submit">${icon('save')} Зберегти профіль</button></div></form>`,true);
+  showDialog('Оновити прогрес', `<form id="profile-form"><p class="muted">Основні стати (Хвиля, Базовий замок, Town Archers) доступні зверху. Юніти без цілі розташовані внизу списку, а повністю прокачані не потребують оновлення.</p><div class="form-grid cols-4"><label>Назва профілю<input name="name" value="${escape(p.name)}" maxlength="100" required></label><label>Поточна хвиля<input name="wave" type="number" min="1" max="1000000000" step="1" value="${p.wave ?? ''}" placeholder="Немає даних"></label><label>Рівень замку (Castle)<input type="number" name="level:castle" value="${p.levels.castle ?? ''}" min="0" max="${levelLimit(castleUnit)}" step="1" placeholder="Немає даних"></label><label>Town Archers (TA)<input type="number" name="level:town-archers" value="${p.levels['town-archers'] ?? ''}" min="0" max="${levelLimit(taUnit)}" step="1" placeholder="Немає даних"></label></div><div class="profile-unit-list">${list.map(u=>`<div class="profile-unit"><div><strong>${escape(u.name)}</strong><small>${escape(catalog.categories.find(c=>c.id===u.kind)?.name ?? '')}${u.currencyId?` · ${escape(catalog.currencies.find(c=>c.id===u.currencyId)?.name ?? '')}`:''}</small></div>${supportsLevel(u) && !isMaxedUnit(u, p.levels[u.id]) ? `<label>Рівень${levelCapLabel(u)}<input type="number" name="level:${u.id}" value="${p.levels[u.id] ?? ''}" min="${minLevel(u)}" max="${levelLimit(u)}" step="1" placeholder="Немає даних"></label>` : `<div class="no-promotion">${isMaxedUnit(u, p.levels[u.id]) ? `Макс. рівень (${fmtLevel(p.levels[u.id], u)})` : 'Рівень не прокачується'}</div>`}${promotionControl(u.id,p.promotions[u.id],`name="promotion:${u.id}"`,'Фактичний promotion')}</div>`).join('')}</div><p class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-action="close-modal">Скасувати</button><button class="button primary" type="submit">${icon('save')} Зберегти профіль</button></div></form>`,true);
 }
 function captureDraft() {
   const f=$('#preset-form'); if(!f||!draft) return;
@@ -292,11 +308,14 @@ function captureDraft() {
     const u=unitById(catalog,r.unitId);
     if(r.unitId!==oldId){
       r.promotionId=null;
-      if(isTreasureUnit(u)) r.value=u.maxLevel>1?u.maxLevel:null;
+      if(isFixedCapOnlyUnit(u)) r.value=supportsLevel(u)?u.maxLevel:null;
     }
     r.name=u?.name ?? r.name;
-    if(isTreasureUnit(u)){
-      if(u.maxLevel>1 && r.value!==null){r.mode='fixed';}
+    if(!supportsLevel(u)){
+      r.mode=catalog.targetModes.find(m=>m.enabled && ['none','optional'].includes(m.id))?.id ?? 'none';
+      r.value=null;
+    } else if(isFixedCapOnlyUnit(u)){
+      if(r.value!==null){r.mode='fixed';}
       else{r.mode=catalog.targetModes.find(m=>m.enabled && ['none','optional'].includes(m.id))?.id ?? 'none';r.value=null;}
     } else if(['none','optional'].includes(r.mode)) r.value=null;
   });
@@ -321,6 +340,7 @@ async function action(name, button) {
   if(name==='profile') return profileDialog();
   if(name==='level') {
     const u=unitById(catalog,id);
+    if(!supportsLevel(u)) return;
     const e=entriesFor(active(),0).entries.find(e=>e.unitId===id) ?? { unitId: id, name: u?.name ?? id, notes: u?.notes ?? '' };
     if(demo) return startDialog();
     showDialog(escape(e.name),`<form id="level-form" data-id="${escape(id)}"><label>Поточний рівень${levelCapLabel(u)}<input name="level" type="number" min="${minLevel(u)}" max="${levelLimit(u)}" step="1" value="${state.profile.levels[id]??''}" placeholder="Немає даних" autofocus></label><p class="muted">${escape(e.notes || u?.notes || '')}</p><p class="form-error" role="alert"></p><div class="dialog-actions"><button class="button primary">Зберегти</button></div></form>`);return;
@@ -390,15 +410,16 @@ document.addEventListener('submit',event=>{
       validateProfile(p,catalog);state.profile=p;demo=false;
     } else if(f.id==='profile-form'){
       const p=clone(state.profile);p.name=String(data.get('name')).trim();p.wave=numberValue(data.get('wave'),{nullable:true,min:1});p.dh=0;
-      for(const [key,value]of data){if(key.startsWith('level:')){const u=unitById(catalog,key.slice(6));p.levels[key.slice(6)]=numberValue(value,{nullable:true,min:minLevel(u),max:levelLimit(u)});}if(key.startsWith('promotion:')){if(value)p.promotions[key.slice(10)]=value;else delete p.promotions[key.slice(10)];}}
+      for(const id of Object.keys(p.levels)){if(!supportsLevel(unitById(catalog,id)))delete p.levels[id];}
+      for(const [key,value]of data){if(key.startsWith('level:')){const u=unitById(catalog,key.slice(6));if(supportsLevel(u))p.levels[key.slice(6)]=numberValue(value,{nullable:true,min:minLevel(u),max:levelLimit(u)});}if(key.startsWith('promotion:')){if(value)p.promotions[key.slice(10)]=value;else delete p.promotions[key.slice(10)];}}
       validateProfile(p,catalog);state.profile=p;demo=false;
-    } else if(f.id==='level-form'){const u=unitById(catalog,f.dataset.id);state.profile.levels[f.dataset.id]=numberValue(data.get('level'),{nullable:true,min:minLevel(u),max:levelLimit(u)});}
+    } else if(f.id==='level-form'){const u=unitById(catalog,f.dataset.id);if(supportsLevel(u))state.profile.levels[f.dataset.id]=numberValue(data.get('level'),{nullable:true,min:minLevel(u),max:levelLimit(u)});}
     else if(f.id==='entry-form'){
       const u=unitById(catalog,data.get('unit'));
       if(!u || !u.enabled)throw new Error('Оберіть доступного юніта з каталогу.');
       if(draft.variants[draftKey].some(e=>e.unitId===u.id))throw new Error('Цей базовий юніт уже є в наборі.');
-      const defaultTreasureFixed = isTreasureUnit(u) && u.maxLevel > 1 && catalog.targetModes.some(m => m.id === 'fixed' && m.enabled);
-      const entry={unitId:u.id,name:u.name,roleId:catalog.roles.find(r=>r.enabled)?.id,promotionId:null,mode:defaultTreasureFixed ? 'fixed' : (catalog.targetModes.find(m=>m.enabled && ['none','optional'].includes(m.id))?.id ?? 'none'),value:defaultTreasureFixed ? u.maxLevel : null,priority:draft.variants[draftKey].length+1,notes:''};
+      const defaultFixedCap = isFixedCapOnlyUnit(u) && supportsLevel(u) && catalog.targetModes.some(m => m.id === 'fixed' && m.enabled);
+      const entry={unitId:u.id,name:u.name,roleId:catalog.roles.find(r=>r.enabled)?.id,promotionId:null,mode:defaultFixedCap ? 'fixed' : (catalog.targetModes.find(m=>m.enabled && ['none','optional'].includes(m.id))?.id ?? 'none'),value:defaultFixedCap ? u.maxLevel : null,priority:draft.variants[draftKey].length+1,notes:''};
       validateDeck([...draft.variants[draftKey],entry],catalog);
       draft.variants[draftKey].push(entry);
       $('#modal').close();render();return;
@@ -506,7 +527,7 @@ function syncCatalog(target, base) {
         tu.kind = 'treasure-weapon';
         changed = true;
       }
-      if (['treasure', 'treasure-weapon'].includes(bu.kind) && tu.maxLevel === null && bu.maxLevel !== null) {
+      if (['treasure', 'treasure-weapon', 'building', 'altar'].includes(bu.kind) && (tu.maxLevel === null || (bu.kind === 'altar' && tu.maxLevel === 21)) && bu.maxLevel !== null) {
         tu.maxLevel = bu.maxLevel;
         tu.notes = bu.notes;
         changed = true;

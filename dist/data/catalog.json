@@ -580,10 +580,10 @@
       "icon": "castle",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 1,
       "currencyId": "gold",
       "promotions": [],
-      "notes": "Міська будівля за замком: підвищує атаку героїв."
+      "notes": "Міська будівля за замком: підвищує атаку героїв (без прокачки рівня)."
     },
     {
       "id": "archer-guild",
@@ -592,10 +592,10 @@
       "icon": "bow",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 1,
       "currencyId": "gold",
       "promotions": [],
-      "notes": "Міська будівля за замком: підвищує атаку Town Archers."
+      "notes": "Міська будівля за замком: підвищує атаку Town Archers (без прокачки рівня)."
     },
     {
       "id": "devil-horn",
@@ -1913,10 +1913,10 @@
       "icon": "castle",
       "color": "violet",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 1,
       "currencyId": "crystals",
       "promotions": [],
-      "notes": "Міська будівля за замком (купується за 200 кристалів): одночасно підвищує атаку героїв і Town Archers."
+      "notes": "Міська будівля за замком (купується за 200 кристалів): одночасно підвищує атаку героїв і Town Archers (без прокачки рівня)."
     },
     {
       "id": "spring-water",
@@ -1925,10 +1925,10 @@
       "icon": "clock",
       "color": "blue",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 1,
       "currencyId": "gold",
       "promotions": [],
-      "notes": "Міська будівля за замком: зменшує час перезарядки здібностей (-15%)."
+      "notes": "Міська будівля за замком: зменшує час перезарядки здібностей (-15%) (без прокачки рівня)."
     },
     {
       "id": "bar",
@@ -1937,10 +1937,10 @@
       "icon": "sword",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 1,
       "currencyId": "gold",
       "promotions": [],
-      "notes": "Міська будівля за замком: подвоює кількість викликаних юнітів-людей."
+      "notes": "Міська будівля за замком: подвоює кількість викликаних юнітів-людей (без прокачки рівня)."
     },
     {
       "id": "mine",
@@ -1949,10 +1949,10 @@
       "icon": "hammer",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 1,
       "currencyId": "gold",
       "promotions": [],
-      "notes": "Міська будівля за замком: збільшує видобуток золота робітниками (+10%)."
+      "notes": "Міська будівля за замком: збільшує видобуток золота робітниками (+10%) (без прокачки рівня)."
     },
     {
       "id": "mana-henge",
@@ -1961,10 +1961,10 @@
       "icon": "spark",
       "color": "blue",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 1,
       "currencyId": "gold",
       "promotions": [],
-      "notes": "Міська будівля за замком: прискорює відновлення MP."
+      "notes": "Міська будівля за замком: прискорює відновлення MP (без прокачки рівня)."
     },
     {
       "id": "tower-building",
@@ -1973,10 +1973,10 @@
       "icon": "target",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 1,
       "currencyId": "gold",
       "promotions": [],
-      "notes": "Міська будівля «Tower» за замком: підвищує атаку зовнішніх веж (+20%)."
+      "notes": "Міська будівля «Tower» за замком: підвищує атаку зовнішніх веж (+20%) (без прокачки рівня)."
     },
     {
       "id": "forge",
@@ -1985,10 +1985,10 @@
       "icon": "shield",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 1,
       "currencyId": "gold",
       "promotions": [],
-      "notes": "Міська будівля за замком: збільшує запас здоров’я (HP) замку."
+      "notes": "Міська будівля за замком: збільшує запас здоров’я (HP) замку (без прокачки рівня)."
     },
     {
       "id": "altar-of-tree",
@@ -1997,10 +1997,10 @@
       "icon": "up",
       "color": "teal",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 11,
       "currencyId": null,
       "promotions": [],
-      "notes": "Вівтар за замком (прокачується за контракти): пасивний бонус до EXP."
+      "notes": "Вівтар (максимум 11 рівень)."
     },
     {
       "id": "altar-of-healing",
@@ -2009,10 +2009,10 @@
       "icon": "heart",
       "color": "teal",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 11,
       "currencyId": null,
       "promotions": [],
-      "notes": "Вівтар за замком (прокачується за контракти): відновлює HP та MP замку."
+      "notes": "Вівтар (максимум 11 рівень)."
     },
     {
       "id": "altar-of-greed",
@@ -2021,10 +2021,10 @@
       "icon": "up",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 11,
       "currencyId": null,
       "promotions": [],
-      "notes": "Вівтар за замком (прокачується за контракти): бонус до золота."
+      "notes": "Вівтар (максимум 11 рівень)."
     },
     {
       "id": "altar-of-ice",
@@ -2033,10 +2033,10 @@
       "icon": "spark",
       "color": "blue",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 11,
       "currencyId": null,
       "promotions": [],
-      "notes": "Вівтар за замком (прокачується за контракти): заморожує наземних монстрів."
+      "notes": "Вівтар (максимум 11 рівень)."
     },
     {
       "id": "altar-of-tower",
@@ -2045,10 +2045,10 @@
       "icon": "target",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 11,
       "currencyId": null,
       "promotions": [],
-      "notes": "Вівтар за замком (прокачується за контракти): підсилює вежі."
+      "notes": "Вівтар (максимум 11 рівень)."
     },
     {
       "id": "altar-of-sword",
@@ -2057,10 +2057,10 @@
       "icon": "sword",
       "color": "violet",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 11,
       "currencyId": null,
       "promotions": [],
-      "notes": "Вівтар за замком (прокачується за контракти): підсилює атаку героїв."
+      "notes": "Вівтар (максимум 11 рівень)."
     },
     {
       "id": "altar-of-arrow",
@@ -2069,10 +2069,10 @@
       "icon": "bow",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 11,
       "currencyId": null,
       "promotions": [],
-      "notes": "Вівтар за замком (прокачується за контракти): підсилює шкоду Town Archers."
+      "notes": "Вівтар (максимум 11 рівень)."
     },
     {
       "id": "altar-of-falcon",
@@ -2081,10 +2081,10 @@
       "icon": "bow",
       "color": "teal",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 11,
       "currencyId": null,
       "promotions": [],
-      "notes": "Вівтар за замком (прокачується за контракти): підсилює швидкість атаки Town Archers."
+      "notes": "Вівтар (максимум 11 рівень)."
     },
     {
       "id": "altar-of-death",
@@ -2093,10 +2093,10 @@
       "icon": "bolt",
       "color": "violet",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 11,
       "currencyId": null,
       "promotions": [],
-      "notes": "Вівтар за замком (прокачується за контракти): завдає шкоди всім монстрам."
+      "notes": "Вівтар (максимум 11 рівень)."
     },
     {
       "id": "cursed-knife",

@@ -1,4 +1,4 @@
-import { validateCatalog, validateEntryReference, validateDeck, unitById, promotionById, minLevel, levelLimit } from './catalog.js';
+import { validateCatalog, validateEntryReference, validateDeck, unitById, promotionById, supportsLevel, minLevel, levelLimit } from './catalog.js';
 export const SCHEMA_VERSION = 2;
 // Input safety bound, not a claim about any unit's in-game level cap.
 export const MAX_LEVEL = 1_000_000_000;
@@ -96,12 +96,14 @@ export function evaluate(entry, profile) {
 export function analyze(preset, profile, dh = profile.dh, catalog = null) {
   const { entries, specific } = entriesFor(preset, dh);
   const rows = entries.map(e => {
-    const row = evaluate(e, profile);
+    const u = catalog ? unitById(catalog, e.unitId) : null;
+    const effectiveEntry = u && !supportsLevel(u) ? { ...e, mode: 'none', value: null } : e;
+    const row = evaluate(effectiveEntry, profile);
     if (!catalog) return row;
-    const u = unitById(catalog,e.unitId), selected = profile.promotions[e.unitId] ?? null;
-    const promotionMismatch = e.promotionId !== null && selected !== e.promotionId;
+    const selected = profile.promotions[e.unitId] ?? null;
+    const promotionMismatch = effectiveEntry.promotionId !== null && selected !== effectiveEntry.promotionId;
     return { ...row, name: u?.name ?? e.name, role: catalog.roles.find(r => r.id === e.roleId)?.name ?? e.roleId,
-      promotion: promotionById(u,e.promotionId)?.name ?? '', actualPromotion: promotionById(u,selected)?.name ?? '',
+      promotion: promotionById(u,effectiveEntry.promotionId)?.name ?? '', actualPromotion: promotionById(u,selected)?.name ?? '',
       promotionMismatch, maxLevel: u?.maxLevel ?? null, currency: catalog.currencies.find(c => c.id === u?.currencyId)?.name ?? null,
       targetAboveCap: row.target !== null && u?.maxLevel !== null && row.target > u?.maxLevel };
   });

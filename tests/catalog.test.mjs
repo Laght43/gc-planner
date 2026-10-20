@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { validateCatalog, supportsPromotion, supportsRole, slotUsage, migrateV1 } from '../dist/catalog.js';
+import { validateCatalog, supportsPromotion, supportsRole, supportsLevel, slotUsage, migrateV1 } from '../dist/catalog.js';
 import { validatePreset, validateProfile, validateState, analyze, sortUpgrades, initialState, clone } from '../dist/core.js';
 import { createAdmin } from '../dist/admin.js';
 const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
@@ -19,9 +19,12 @@ test('catalog contains base heroes; mutually exclusive branches are nested',()=>
   assert(archer.promotions.some(p=>p.id==='dark-bow-master'));
   for(const id of ['castle','town-archers','thor','edward'])assert.equal(supportsPromotion(catalog.units.find(u=>u.id===id)),false);
   for(const id of ['archer','zeus','thor','edward'])assert.equal(supportsRole(catalog.units.find(u=>u.id===id)),true);
-  for(const id of ['castle','town-archers','thunder-tower','spring-water','altar-of-healing','shield-castle','stone-castle-base','cursed-knife','devil-horn'])assert.equal(supportsRole(catalog.units.find(u=>u.id===id)),false);
+  for(const id of ['castle','town-archers','barracks','spring-water','altar-of-healing','shield-castle','stone-castle-base','cursed-knife','devil-horn'])assert.equal(supportsRole(catalog.units.find(u=>u.id===id)),false);
+  for(const id of ['archer','thor','barracks','altar-of-healing','shield-castle','cursed-knife','devil-horn'])assert.equal(supportsLevel(catalog.units.find(u=>u.id===id)),true);
+  for(const id of ['spring-water','hero-guild','bar','tower-building','worthless-coin','black-pearl','sealed-soul','strange-chest','strange-key'])assert.equal(supportsLevel(catalog.units.find(u=>u.id===id)),false);
   const zeus=catalog.units.find(u=>u.id==='zeus');
   assert.deepEqual(zeus.promotions.map(p=>p.id),['zeus-left-i','zeus-left-ii','quick-charge-i','quick-charge-ii']);
+  for(const u of catalog.units.filter(u=>u.kind==='altar'))assert.equal(u.maxLevel,11);
   for(const u of catalog.units.filter(u=>u.kind==='treasure-weapon'))assert.equal(u.maxLevel,10);
   assert.equal(catalog.units.find(u=>u.id==='devil-horn').maxLevel,5);
   assert.equal(catalog.units.find(u=>u.id==='power-glove').maxLevel,10);

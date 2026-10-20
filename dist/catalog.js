@@ -6,6 +6,7 @@ export const unitById = (catalog, id) => catalog.units.find(u => u.id === id);
 export const promotionById = (unit, id) => unit?.promotions.find(p => p.id === id);
 export const supportsPromotion = unit => unit?.kind === 'hero' && unit.promotions.length > 0;
 export const supportsRole = unit => ['hero', 'leader'].includes(unit?.kind);
+export const supportsLevel = unit => !!unit && unit.kind !== 'building' && !(unit.kind === 'treasure' && unit.maxLevel === 1);
 export function validateCatalog(c) {
   assert(c && c.schemaVersion === 1, 'Невідома версія каталогу.');
   for (const key of ['categories','roles','currencies','targetModes','dhModes','units']) {
