@@ -121,7 +121,7 @@ export function newProfile() {
   return { name: 'Мій замок', wave: null, dh: 0, levels: {}, promotions: {} };
 }
 export function initialState(catalog = null) {
-  return { schemaVersion: SCHEMA_VERSION, catalog, profile: newProfile(), activePreset: 'lightning-ta', customPresets: [], snapshots: [], updatedAt: null };
+  return { schemaVersion: SCHEMA_VERSION, catalog, profile: newProfile(), activePreset: null, customPresets: [], snapshots: [], updatedAt: null };
 }
 export function demoProfile() {
   return { name: 'Демо-акаунт', wave: 120000, dh: 0, promotions: {archer:'dark-lightning-archer',assassin:'dark-assassin','white-mage':'pure-wizard'},
@@ -149,7 +149,7 @@ export function validateProfile(profile, catalog = null) {
   }
   return profile;
 }
-export function validateState(state, builtins) {
+export function validateState(state, builtins = []) {
   if (!state || state.schemaVersion !== SCHEMA_VERSION) throw new Error('Невідома версія файлу. Потрібен GC Planner v2 або міграція v1.');
   if (state.updatedAt !== null && (typeof state.updatedAt !== 'string' || !Number.isFinite(Date.parse(state.updatedAt))))
     throw new Error('Некоректна дата збереження.');
@@ -166,7 +166,7 @@ export function validateState(state, builtins) {
     if (p.status !== 'custom' || ids.has(p.id)) throw new Error('Конфлікт ID власного пресету.');
     ids.add(p.id);
   }
-  if (!ids.has(state.activePreset)) throw new Error('Обраний пресет відсутній.');
+  if (state.activePreset !== null && state.activePreset !== '' && !ids.has(state.activePreset)) throw new Error('Обраний пресет відсутній.');
   const snapshotIds = new Set();
   for (const s of state.snapshots) {
     if (!s || typeof s.id !== 'string' || s.id.length > 100 || snapshotIds.has(s.id) ||

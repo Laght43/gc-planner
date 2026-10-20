@@ -6,7 +6,8 @@ const { presets } = JSON.parse(await readFile(new URL('../dist/data/presets.json
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
 const e = (id, value = .05, mode = 'ratio', priority = 1) => ({ unitId:id, name:id, roleId:'dps', promotionId:null, mode, value, priority, notes:'' });
 const p = (wave, levels) => ({ ...newProfile(), wave, levels });
-const preset = rows => ({ ...clone(presets[0]), variants: { general: rows } });
+const samplePreset = { id:'sample-preset', name:'Sample', version:'1.0.0', description:'', status:'custom', updated:'2026-10-20', sourceIds:[], changelog:[], variants:{ general:[e('town-archers',.1,'ratio',1),e('thor',.055,'ratio',2)] } };
+const preset = rows => ({ ...clone(samplePreset), variants: { general: rows } });
 
 test('targets use ceil, current ratio and signed difference are separate', () => {
   const r = evaluate(e('thor', .055), p(120000, { thor:6200 }));
@@ -65,7 +66,8 @@ test('preset validator rejects duplicate IDs and invalid target modes', () => {
 test('backup round trip and invalid snapshots; cloned presets cannot overwrite builtins', () => {
   const s=initialState(clone(catalog));assert.deepEqual(validateState(JSON.parse(JSON.stringify(s)),presets),s);
   s.schemaVersion=999;assert.throws(()=>validateState(s,presets));s.schemaVersion=2;
-  s.customPresets=[{...clone(presets[0]),status:'custom'}];assert.throws(()=>validateState(s,presets));
+  const builtin={...clone(samplePreset),id:'builtin-1',status:'community'};
+  s.customPresets=[{...clone(builtin),status:'custom'}];assert.throws(()=>validateState(s,[builtin]));
   s.customPresets=[];s.snapshots=[{}];assert.throws(()=>validateState(s,presets));
 });
 test('backup rejects numeric strings, absent wave, and malformed save timestamps', () => {
@@ -75,7 +77,7 @@ test('backup rejects numeric strings, absent wave, and malformed save timestamps
   s.profile.levels.thor=6200;s.updatedAt='invalid';assert.throws(()=>validateState(s,presets));
 });
 test('snapshots retain original preset and compare real elapsed time and missing data', () => {
-  const original=clone(presets[0]);
+  const original=clone(samplePreset);
   const a={createdAt:'2026-10-11T10:00:00Z',profile:p(90843,{thor:4000}),preset:clone(original)};
   const b={createdAt:'2026-10-19T10:00:00Z',profile:p(111874,{thor:6200,zeus:5100}),preset:clone(original)};
   original.variants.general[0].value=.9;

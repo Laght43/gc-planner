@@ -53,8 +53,10 @@ const KEY = 'gc-planner:v1';
 let builtins, units, sources, state, catalog, defaultCatalog, admin, demo = false, page = 'dashboard', view = 'cards', filter = 'all', sort = 'relative';
 let storageError = '', corrupt = null, draft = null, draftKey = 'general', editorCategory = 'all', dragIndex = null, compareA = '', compareB = '', toastTimer;
 const presets = () => [...builtins, ...state.customPresets];
+const emptyPreset = () => ({ id: 'empty-preset', name: 'Мій білд', version: '1.0.0', description: '', status: 'custom', updated: new Date().toISOString().slice(0, 10), sourceIds: [], changelog: [], variants: { general: ensureCoreEntries([], catalog) } });
 const active = () => {
-  const p = presets().find(p => p.id === state.activePreset) ?? builtins[0];
+  const list = presets();
+  const p = list.find(p => p.id === state.activePreset) ?? list[0] ?? emptyPreset();
   return { ...p, variants: { ...p.variants, general: ensureCoreEntries(p.variants.general ?? Object.values(p.variants)[0] ?? [], catalog) } };
 };
 const profile = () => demo ? { ...demoProfile(), dh: 0 } : state.profile;
@@ -117,7 +119,7 @@ function coreStatFoot(row, fallbackText) {
   return `Ціль: ${fmt(row.target)} ✓`;
 }
 function dashboard() {
-  const p = profile(), preset = active(), a = analyze(preset, p), upgrades = sortUpgrades(a.rows, sort);
+  const p = profile(), preset = active(), a = analyze(preset, p), upgrades = sortUpgrades(a.rows, sort), list = presets();
   const castleRow = a.rows.find(r => r.unitId === 'castle');
   const taRow = a.rows.find(r => r.unitId === 'town-archers');
   const deckRows = a.rows.filter(r => !isCoreUnit(r.unitId));
@@ -130,7 +132,7 @@ function dashboard() {
       <div class="stat-card"><div class="stat-label">${icon('flag')} ПОТОЧНА ХВИЛЯ</div><div class="stat-value">${fmt(p.wave)}</div><div class="stat-foot">Ваша точка відліку <button class="text-button" data-action="profile" aria-label="Змінити хвилю">${icon('edit')}</button></div></div>
       <div class="stat-card"><div class="stat-label">${icon('castle')} РІВЕНЬ ЗАМКУ</div><div class="stat-value">${fmt(p.levels.castle)}</div><div class="stat-foot"><span>${escape(coreStatFoot(castleRow, 'Базовий замок'))}</span><button class="text-button" data-action="level" data-id="castle" aria-label="Змінити рівень замку">${icon('edit')}</button></div></div>
       <div class="stat-card"><div class="stat-label">${icon('bow')} TOWN ARCHERS</div><div class="stat-value">${fmt(p.levels['town-archers'])}</div><div class="stat-foot"><span>${escape(coreStatFoot(taRow, 'Міські лучники'))}</span><button class="text-button" data-action="level" data-id="town-archers" aria-label="Змінити рівень Town Archers">${icon('edit')}</button></div></div>
-      <div class="stat-card readiness-stat"><div><div class="stat-label">ВІДПОВІДНІСТЬ ЦІЛЯМ</div><div class="stat-value">${readiness}<small>${a.readiness === null ? '' : '%'}</small></div><div class="stat-foot">${a.known} / ${a.total} цілей · <label class="sr-only" for="preset-select">Обрати пресет</label><select id="preset-select" class="inline-select">${presets().map(x => `<option value="${escape(x.id)}" ${x.id === preset.id ? 'selected' : ''}>${escape(x.name)}</option>`).join('')}</select></div></div><div class="ring" style="--progress:${a.readiness ?? 0}"><span>${icon('shield')}</span></div></div>
+      <div class="stat-card readiness-stat"><div><div class="stat-label">ВІДПОВІДНІСТЬ ЦІЛЯМ</div><div class="stat-value">${readiness}<small>${a.readiness === null ? '' : '%'}</small></div><div class="stat-foot">${a.known} / ${a.total} цілей · ${list.length ? `<label class="sr-only" for="preset-select">Обрати пресет</label><select id="preset-select" class="inline-select">${list.map(x => `<option value="${escape(x.id)}" ${x.id === preset.id ? 'selected' : ''}>${escape(x.name)}</option>`).join('')}</select>` : `<button class="text-button" data-action="new-preset">+ Створити пресет</button>`}</div></div><div class="ring" style="--progress:${a.readiness ?? 0}"><span>${icon('shield')}</span></div></div>
     </section>
     ${state.migrationNotes?.length ? `<div class="notice amber-note"><span>Дані перенесено на модель базових героїв. <a href="#data">Переглянути звіт перенесення (${state.migrationNotes.length})</a></span></div>` : ''}
     <section class="roster-coverage"><strong>Набір цілей · заповнення слотів</strong>${slotSummary(deckRows)}<p>Це може бути частковий список для відстеження, а не повна ігрова колода. Ліміти налаштовуються в <a href="#admin">адмінпанелі</a>.</p></section>
@@ -140,7 +142,7 @@ function dashboard() {
       <div class="roster">
         <div class="section-heading"><div><h2>Ваш склад <span class="count">${deckRows.length}</span></h2><p>Поточні рівні поруч із вашими орієнтирами</p></div><div class="segmented" aria-label="Вигляд"><button data-view="cards" class="${view === 'cards' ? 'selected' : ''}" aria-label="Картки" aria-pressed="${view === 'cards'}">${icon('grid')}</button><button data-view="table" class="${view === 'table' ? 'selected' : ''}" aria-label="Таблиця" aria-pressed="${view === 'table'}">${icon('list')}</button></div></div>
         <div class="filter-tabs" aria-label="Фільтр юнітів">${[['all','Усі',deckRows.length],['attention','Потребують уваги',needs],['ready','У цілі',reached],['support','Без цілі',deckRows.filter(r => ['none','optional'].includes(r.mode)).length]].map(([id,name,count])=>`<button class="${filter === id ? 'selected' : ''}" data-filter="${id}" aria-pressed="${filter === id}">${name} <span>${count}</span></button>`).join('')}</div>
-        ${visible.length ? view === 'cards' ? `<div class="unit-grid">${visible.map(unitCard).join('')}</div>` : tableView(visible) : '<div class="empty small">У цій категорії поки немає юнітів.</div>'}
+        ${visible.length ? view === 'cards' ? `<div class="unit-grid">${visible.map(unitCard).join('')}</div>` : tableView(visible) : `<div class="empty small">${list.length ? 'У цій категорії поки немає юнітів.' : 'У вас ще немає створених пресетів. Натисніть «Налаштувати цілі», щоб зібрати свій білд.'}</div>`}
         <div class="method-note">${icon('info')}<p>Цілі — орієнтири вибраного пресету. Вони не враховують предмети, skill tree та ефективність за золото. <a href="#sources">Як рахуємо →</a></p></div>
       </div>
       <aside class="insights">
@@ -174,10 +176,11 @@ function tableView(rows) {
 }
 function presetPage() {
   if (draft) return editorPage();
-  return heading('BUILD LIBRARY', 'Знайдіть свою точку відліку.', 'Копіюйте рекомендації, змінюйте ratio та збирайте власний білд.',
+  const list = presets();
+  return heading('BUILD LIBRARY', 'Ваші білди та пресети.', 'Збирайте власні набори героїв, задавайте ratio або фіксовані рівні.',
     `<button class="button primary" data-action="new-preset">${icon('plus')} Створити пресет</button>`) +
-    `<div class="preset-grid">${presets().map(p => `<article class="panel preset-card"><div class="preset-symbol ${p.status === 'archived' ? 'amber' : ''}">${icon(p.id.includes('lightning') ? 'bolt' : 'sliders')}</div><div class="preset-meta"><span class="badge ${p.status === 'archived' ? 'close' : p.status === 'custom' ? 'over' : 'ready'}">${p.status === 'archived' ? 'Архів · 2022' : p.status === 'custom' ? 'Ваш пресет' : 'Community · не офіційний'}</span><span>v${escape(p.version)}</span></div><h2>${escape(p.name)}</h2><p>${escape(p.description)}</p><div class="preset-info">${(Object.values(p.variants)[0]?.filter(e => !isCoreUnit(e.unitId)).length) ?? 0} юнітів у складі <span>·</span> ${escape(p.updated)}</div><div class="preset-source">${sourceLinks(p)}</div><details><summary>Історія версії</summary><ul>${p.changelog.map(c => `<li>${escape(c)}</li>`).join('')}</ul></details><div class="preset-actions"><button class="button ${p.id === state.activePreset ? 'secondary' : 'primary'}" data-action="use-preset" data-id="${escape(p.id)}">${p.id === state.activePreset ? icon('check') + ' Обрано' : 'Використати'}</button><button class="button secondary" data-action="clone-preset" data-id="${escape(p.id)}">${icon('copy')} Копія</button>${p.status === 'custom' ? `<button class="icon-button" data-action="edit-preset" data-id="${escape(p.id)}" aria-label="Редагувати ${escape(p.name)}">${icon('edit')}</button><button class="icon-button" data-action="delete-preset" data-id="${escape(p.id)}" aria-label="Видалити ${escape(p.name)}">${icon('trash')}</button>` : ''}</div></article>`).join('')}</div>
-    <div class="notice">${icon('info')}<span>Community-пресети — поради гравців, а не гарантія результату. Дата перевірки джерела не означає підтвердження актуальної meta. Копія пресету повністю редагується.</span></div>`;
+    (list.length ? `<div class="preset-grid">${list.map(p => `<article class="panel preset-card"><div class="preset-symbol ${p.status === 'archived' ? 'amber' : ''}">${icon(p.id.includes('lightning') ? 'bolt' : 'sliders')}</div><div class="preset-meta"><span class="badge ${p.status === 'archived' ? 'close' : p.status === 'custom' ? 'over' : 'ready'}">${p.status === 'archived' ? 'Архів · 2022' : p.status === 'custom' ? 'Ваш пресет' : 'Community · не офіційний'}</span><span>v${escape(p.version)}</span></div><h2>${escape(p.name)}</h2><p>${escape(p.description)}</p><div class="preset-info">${(Object.values(p.variants)[0]?.filter(e => !isCoreUnit(e.unitId)).length) ?? 0} юнітів у складі <span>·</span> ${escape(p.updated)}</div><div class="preset-source">${sourceLinks(p)}</div><details><summary>Історія версії</summary><ul>${p.changelog.map(c => `<li>${escape(c)}</li>`).join('')}</ul></details><div class="preset-actions"><button class="button ${p.id === state.activePreset ? 'secondary' : 'primary'}" data-action="use-preset" data-id="${escape(p.id)}">${p.id === state.activePreset ? icon('check') + ' Обрано' : 'Використати'}</button><button class="button secondary" data-action="clone-preset" data-id="${escape(p.id)}">${icon('copy')} Копія</button>${p.status === 'custom' ? `<button class="icon-button" data-action="edit-preset" data-id="${escape(p.id)}" aria-label="Редагувати ${escape(p.name)}">${icon('edit')}</button><button class="icon-button" data-action="delete-preset" data-id="${escape(p.id)}" aria-label="Видалити ${escape(p.name)}">${icon('trash')}</button>` : ''}</div></article>`).join('')}</div>` :
+    `<div class="empty panel"><div class="empty-symbol">${icon('sliders')}</div><h2>У вас ще немає пресетів</h2><p>Створіть свій перший пресет, щоб додати героїв, лідерів, вежі, будівлі та скарби.</p><button class="button primary" data-action="new-preset">${icon('plus')} Створити пресет</button></div>`);
 }
 function editorPage() {
   draft.variants[draftKey] = ensureCoreEntries(draft.variants[draftKey] ?? [], catalog);
@@ -326,7 +329,10 @@ async function action(name, button) {
     const e=entriesFor(active(),0).entries.find(e=>e.unitId===id);
     showDialog(escape(e.name),`<p>${escape(e.notes)}</p><p class="muted">Власну ціль можна задати в редакторі пресету.</p>`);return;
   }
-  if(name==='edit-active') return openEditor(active(),active().status!=='custom');
+  if(name==='edit-active') {
+    if(!presets().length) return action('new-preset', button);
+    return openEditor(active(),active().status!=='custom');
+  }
   if(name==='clone-preset'||name==='edit-preset') return openEditor(presets().find(p=>p.id===id),name==='clone-preset');
   if(name==='new-preset') return openEditor({id:`custom-${crypto.randomUUID()}`,name:'Мій білд',version:'1.0.0',description:'',status:'custom',updated:new Date().toISOString().slice(0,10),sourceIds:[],changelog:[],variants:{general:ensureCoreEntries([],catalog)}});
   if(name==='cancel-editor') {if(!confirm('Закрити редактор без збереження змін?'))return;draft=null;render();return;}
@@ -338,7 +344,7 @@ async function action(name, button) {
     state.activePreset=draft.id;draft=null;const saved=persist();render();toast(saved?'Пресет збережено та обрано.':'Пресет у пам’яті. Експортуйте дані.');return;
   }
   if(name==='use-preset'){state.activePreset=id;persist();page='dashboard';location.hash='dashboard';render();return;}
-  if(name==='delete-preset'){if(!confirm('Видалити власний пресет? Знімки збережуть його попередні цілі.'))return;state.customPresets=state.customPresets.filter(p=>p.id!==id);if(state.activePreset===id)state.activePreset=builtins[0].id;persist();render();return;}
+  if(name==='delete-preset'){if(!confirm('Видалити власний пресет? Знімки збережуть його попередні цілі.'))return;state.customPresets=state.customPresets.filter(p=>p.id!==id);if(state.activePreset===id)state.activePreset=presets()[0]?.id ?? null;persist();render();return;}
   if(['move-up','move-down','remove-entry'].includes(name)) {
     captureDraft();const rows=draft.variants[draftKey],i=Number(button.dataset.index);
     if(name==='remove-entry'){if(isCoreUnit(rows[i]?.unitId))return;rows.splice(i,1);}
@@ -526,7 +532,7 @@ async function init(){
   admin=createAdmin({getCatalog:()=>catalog,escape,icon,download,toast,onSave:async c=>{const candidate={...state,catalog:c,updatedAt:new Date().toISOString()};validateState(candidate,builtins);if(corrupt!==null)throw new Error('Спочатку збережіть пошкоджений оригінал у розділі «Дані».');localStorage.setItem(KEY,JSON.stringify(candidate));state=candidate;catalog=c;units=c.units;storageError='';}});
   try{
     const raw=localStorage.getItem(KEY);
-    if(raw){try{let loaded=JSON.parse(raw);if(loaded.schemaVersion===1){loaded=migrateV1(loaded,defaultCatalog);validateState(loaded,builtins);localStorage.setItem(KEY+':backup-v1',raw);localStorage.setItem(KEY,JSON.stringify(loaded));}if(syncCatalog(loaded.catalog,defaultCatalog))localStorage.setItem(KEY,JSON.stringify(loaded));state=validateState(loaded,builtins);if(!state.catalog)throw new Error('Відсутній каталог');catalog=state.catalog;units=catalog.units;}catch{corrupt=raw;storageError='Попередні дані не пройшли перевірку. Оригінал збережено; завантажте його в розділі «Дані».';}}
+    if(raw){try{let loaded=JSON.parse(raw);if(loaded.schemaVersion===1){loaded=migrateV1(loaded,defaultCatalog);if(loaded.activePreset && !builtins.some(p=>p.id===loaded.activePreset) && !loaded.customPresets?.some(p=>p.id===loaded.activePreset))loaded.activePreset=loaded.customPresets?.[0]?.id ?? null;validateState(loaded,builtins);localStorage.setItem(KEY+':backup-v1',raw);localStorage.setItem(KEY,JSON.stringify(loaded));}let synced=syncCatalog(loaded.catalog,defaultCatalog);if(loaded.activePreset && !builtins.some(p=>p.id===loaded.activePreset) && !loaded.customPresets?.some(p=>p.id===loaded.activePreset)){loaded.activePreset=loaded.customPresets?.[0]?.id ?? null;synced=true;}if(synced)localStorage.setItem(KEY,JSON.stringify(loaded));state=validateState(loaded,builtins);if(!state.catalog)throw new Error('Відсутній каталог');catalog=state.catalog;units=catalog.units;}catch{corrupt=raw;storageError='Попередні дані не пройшли перевірку. Оригінал збережено; завантажте його в розділі «Дані».';}}
     else demo=true;
   }catch{storageError='Браузер заборонив localStorage. Зміни залишаться в пам’яті до закриття сторінки; експортуйте їх.';}
   const hash=location.hash.slice(1);if(['dashboard','presets','history','sources','data','admin'].includes(hash))page=hash;

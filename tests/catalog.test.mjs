@@ -7,10 +7,12 @@ import { createAdmin } from '../dist/admin.js';
 const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
 const {presets}=JSON.parse(await readFile(new URL('../dist/data/presets.json',import.meta.url),'utf8'));
 const entry=(unitId,promotionId=null)=>({unitId,name:unitId,promotionId,roleId:'dps',mode:'ratio',value:.05,priority:1,notes:''});
-const preset=rows=>({...clone(presets[0]),variants:{general:rows}});
+const samplePreset={id:'sample-preset',name:'Sample',version:'1.0.0',description:'',status:'custom',updated:'2026-10-20',sourceIds:[],changelog:[],variants:{general:[entry('archer','dark-lightning-archer'),entry('thor')]}};
+const preset=rows=>({...clone(samplePreset),variants:{general:rows}});
 
 test('catalog contains base heroes; mutually exclusive branches are nested',()=>{
   validateCatalog(catalog);
+  assert.equal(presets.length,0);
   assert(!catalog.units.some(u=>u.id==='dark-lightning-archer'||u.id==='dark-bowmaster'));
   const archer=catalog.units.find(u=>u.id==='archer');
   assert(archer.promotions.some(p=>p.id==='dark-lightning-archer'));
@@ -68,19 +70,20 @@ test('promotion mismatch blocks readiness and recommendations; changing branch k
   assert.equal(analyze(preset([entry('archer','dark-lightning-archer')]),p,0,catalog).readiness,80);
 });
 test('renaming labels preserves references; deleting referenced values blocks commit',()=>{
-  const s=initialState(clone(catalog));s.catalog.units.find(u=>u.id==='archer').name='Archer renamed';validateState(s,presets);
+  const s=initialState(clone(catalog));s.customPresets=[clone(samplePreset)];s.activePreset=samplePreset.id;
+  s.catalog.units.find(u=>u.id==='archer').name='Archer renamed';validateState(s,presets);
   assert.equal(analyze(preset([entry('archer')]),{wave:1,levels:{},promotions:{}},0,s.catalog).rows[0].name,'Archer renamed');
   s.catalog.units=s.catalog.units.filter(u=>u.id!=='archer');assert.throws(()=>validateState(s,presets),/відсутній/);
   const c=clone(catalog);c.units.find(u=>u.id==='thor').promotions=[{id:'fake',name:'fake',enabled:true}];assert.throws(()=>validateCatalog(c));
 });
 test('snapshot embeds historical catalog independently of later edits',()=>{
   const s=initialState(clone(catalog));
-  s.snapshots.push({id:'one',createdAt:'2026-10-20T00:00:00Z',label:'one',profile:clone(s.profile),preset:clone(presets[0]),catalog:clone(s.catalog)});
+  s.snapshots.push({id:'one',createdAt:'2026-10-20T00:00:00Z',label:'one',profile:clone(s.profile),preset:clone(samplePreset),catalog:clone(s.catalog)});
   s.catalog.units.find(u=>u.id==='archer').promotions.find(p=>p.id==='dark-lightning-archer').name='Renamed';validateState(s,presets);
   assert.equal(s.snapshots[0].catalog.units.find(u=>u.id==='archer').promotions.find(p=>p.id==='dark-lightning-archer').name,'Dark Lightning Archer');
 });
 test('migration preserves levels, resolves branch identity and reports conflicts; original object is untouched',()=>{
-  const old={schemaVersion:1,updatedAt:null,activePreset:'legacy',profile:{name:'Old',wave:120000,dh:0,levels:{'dark-lightning-archer':3000,'dark-bowmaster':4000,thor:5000},promotions:{thor:'Thor'}},customPresets:[{...clone(presets[0]),id:'legacy',status:'custom',variants:{general:[{unitId:'dark-lightning-archer',name:'DLA',promotion:'Dark Lightning Archer',role:'DPS',mode:'ratio',value:.03,priority:1,notes:''},{unitId:'dark-bowmaster',name:'DBM',promotion:'Dark Bowmaster',role:'DPS',mode:'ratio',value:.04,priority:2,notes:''}]}}],snapshots:[]};
+  const old={schemaVersion:1,updatedAt:null,activePreset:'legacy',profile:{name:'Old',wave:120000,dh:0,levels:{'dark-lightning-archer':3000,'dark-bowmaster':4000,thor:5000},promotions:{thor:'Thor'}},customPresets:[{...clone(samplePreset),id:'legacy',status:'custom',variants:{general:[{unitId:'dark-lightning-archer',name:'DLA',promotion:'Dark Lightning Archer',role:'DPS',mode:'ratio',value:.03,priority:1,notes:''},{unitId:'dark-bowmaster',name:'DBM',promotion:'Dark Bowmaster',role:'DPS',mode:'ratio',value:.04,priority:2,notes:''}]}}],snapshots:[]};
   const migrated=migrateV1(old,catalog);validateState(migrated,presets);
   assert.equal(migrated.profile.levels.archer,4000);assert.equal(migrated.profile.promotions.archer,'dark-lightning-archer');assert(!('thor' in migrated.profile.promotions));
   assert.equal(migrated.customPresets[0].variants.general.length,1);assert(migrated.migrationNotes.length>=2);
