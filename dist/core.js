@@ -1,19 +1,25 @@
 import { validateCatalog, validateEntryReference, validateDeck, unitById, promotionById, supportsLevel, minLevel, levelLimit } from './catalog.js';
+import { getLang, ui } from './i18n.js';
+import { validateEquipment } from './equipment.js';
+import { validateOrbState } from './orbs.js';
+
 export const SCHEMA_VERSION = 2;
 // Input safety bound, not a claim about any unit's in-game level cap.
 export const MAX_LEVEL = 1_000_000_000;
 export const MODES = ['ratio', 'fixed', 'none', 'optional'];
 export const clone = value => structuredClone(value);
+const msg = (en, uk) => getLang() === 'uk' ? uk : en;
+
 export function numberValue(value, { integer = true, min = 0, max = MAX_LEVEL, nullable = false } = {}) {
   if (value === '' || value === null || value === undefined) {
     if (nullable) return null;
-    throw new Error('Заповніть числове поле.');
+    throw new Error(msg('Enter a number.', 'Заповніть числове поле.'));
   }
-  if (typeof value !== 'number' && typeof value !== 'string') throw new Error('Некоректне число.');
-  if (typeof value === 'string' && !value.trim()) throw new Error('Некоректне число.');
+  if (typeof value !== 'number' && typeof value !== 'string') throw new Error(msg('Invalid number.', 'Некоректне число.'));
+  if (typeof value === 'string' && !value.trim()) throw new Error(msg('Invalid number.', 'Некоректне число.'));
   const n = typeof value === 'string' ? Number(value.trim().replace(',', '.')) : value;
   if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n)))
-    throw new Error(`Потрібне ${integer ? 'ціле ' : ''}число від ${min} до ${max}.`);
+    throw new Error(msg(`Enter ${integer ? 'an integer' : 'a number'} from ${min} to ${max}.`, `Потрібне ${integer ? 'ціле ' : ''}число від ${min} до ${max}.`));
   return n;
 }
 export function validatePreset(preset, catalog = null) {
@@ -26,24 +32,24 @@ export function validatePreset(preset, catalog = null) {
       !preset.sourceIds.every(s => id(s)) || !Array.isArray(preset.changelog) ||
       preset.changelog.length > 100 || !preset.changelog.every(s => text(s, 2000)) ||
       !preset.variants || typeof preset.variants !== 'object' || Array.isArray(preset.variants))
-    throw new Error('Некоректний формат пресету.');
+    throw new Error(msg('Invalid preset format.', 'Некоректний формат пресету.'));
   const variants = Object.entries(preset.variants);
-  if (!variants.length || variants.length > 101) throw new Error('Потрібен хоча б один набір цілей.');
+  if (!variants.length || variants.length > 101) throw new Error(msg('At least one target set is required.', 'Потрібен хоча б один набір цілей.'));
   for (const [key, entries] of variants) {
-    if (!(key === 'general' || /^(0|[1-9]\d?)$/.test(key)) || !Array.isArray(entries) || entries.length > 100) throw new Error('Некоректний набір DH.');
-    if (catalog && key !== 'general' && !catalog.dhModes.some(d => d.id === key)) throw new Error(`Режим DH ${key} відсутній у каталозі.`);
+    if (!(key === 'general' || /^(0|[1-9]\d?)$/.test(key)) || !Array.isArray(entries) || entries.length > 100) throw new Error(msg('Invalid DH variant.', 'Некоректний набір DH.'));
+    if (catalog && key !== 'general' && !catalog.dhModes.some(d => d.id === key)) throw new Error(msg(`DH mode ${key} is missing from the catalog.`, `Режим DH ${key} відсутній у каталозі.`));
     const ids = new Set();
     for (const e of entries) {
       if (!e || !id(e.unitId) || ids.has(e.unitId) || !text(e.name, 100) || !e.name.trim() ||
           !MODES.includes(e.mode) || !id(e.roleId) || !(e.promotionId === null || id(e.promotionId)) ||
-          !text(e.notes, 2000)) throw new Error('Перевірте назви, ID та типи цілей юнітів.');
+          !text(e.notes, 2000)) throw new Error(msg('Check unit names, IDs, and target modes.', 'Перевірте назви, ID та типи цілей юнітів.'));
       ids.add(e.unitId);
-      if (typeof e.priority !== 'number') throw new Error('Priority має бути числом.');
+      if (typeof e.priority !== 'number') throw new Error(msg('Priority must be a number.', 'Priority має бути числом.'));
       numberValue(e.priority, { min: 1, max: 100 });
-      if (['ratio', 'fixed'].includes(e.mode) && typeof e.value !== 'number') throw new Error('Target має бути числом.');
+      if (['ratio', 'fixed'].includes(e.mode) && typeof e.value !== 'number') throw new Error(msg('Target must be a number.', 'Target має бути числом.'));
       if (e.mode === 'ratio') numberValue(e.value, { integer: false, min: 0.000001, max: 100 });
       else if (e.mode === 'fixed') numberValue(e.value, { min: 1 });
-      else if (e.value !== null) throw new Error('Для цілі без числа value має бути null.');
+      else if (e.value !== null) throw new Error(msg('Value must be null for non-numeric targets.', 'Для цілі без числа value має бути null.'));
       if (catalog) validateEntryReference(e, catalog);
     }
     if (catalog) validateDeck(entries, catalog);
@@ -120,60 +126,62 @@ export function sortUpgrades(rows, mode = 'relative') {
     a.priority - b.priority || a.name.localeCompare(b.name));
 }
 export function newProfile() {
-  return { name: 'Мій замок', wave: null, dh: 0, levels: {}, promotions: {} };
+  return { name: ui().defaultProfileName, wave: null, dh: 0, levels: {}, promotions: {}, equipment: {} };
 }
 export function initialState(catalog = null) {
   return { schemaVersion: SCHEMA_VERSION, catalog, profile: newProfile(), activePreset: null, customPresets: [], snapshots: [], updatedAt: null };
 }
 export function demoProfile() {
-  return { name: 'Демо-акаунт', wave: 120000, dh: 0, promotions: {archer:'dark-lightning-archer',assassin:'dark-assassin','white-mage':'pure-wizard'},
+  return { name: ui().demoProfileName, wave: 120000, dh: 0, promotions: {archer:'dark-lightning-archer',assassin:'dark-assassin','white-mage':'pure-wizard'},
     levels: { 'town-archers': 11200, thor: 5100, zeus: 3550, archer: 3780, castle: 6900, 'dark-skeleton': 31, assassin: 51, 'white-mage': 21 } };
 }
 export function validateProfile(profile, catalog = null) {
-  if (!profile || typeof profile.name !== 'string' || profile.name.length > 100) throw new Error('Некоректний профіль.');
-  if ((profile.wave !== null && typeof profile.wave !== 'number') || typeof profile.dh !== 'number') throw new Error('Wave та DH мають бути числами.');
+  if (!profile || typeof profile.name !== 'string' || profile.name.length > 100) throw new Error(msg('Invalid profile.', 'Некоректний профіль.'));
+  if ((profile.wave !== null && typeof profile.wave !== 'number') || typeof profile.dh !== 'number') throw new Error(msg('Wave and DH must be numbers.', 'Wave та DH мають бути числами.'));
   numberValue(profile.wave, { nullable: true, min: 1 });
   numberValue(profile.dh, { max: 99 });
-  if(catalog && !catalog.dhModes.some(d => Number(d.id) === profile.dh)) throw new Error('Обраний DH відсутній у каталозі.');
+  if(catalog && !catalog.dhModes.some(d => Number(d.id) === profile.dh)) throw new Error(msg('Selected DH is missing from the catalog.', 'Обраний DH відсутній у каталозі.'));
   if (!profile.levels || Array.isArray(profile.levels) || typeof profile.levels !== 'object' ||
       Object.keys(profile.levels).length > 500 || !profile.promotions || typeof profile.promotions !== 'object' || Array.isArray(profile.promotions))
-    throw new Error('Некоректні рівні або promotions.');
+    throw new Error(msg('Invalid levels or promotions.', 'Некоректні рівні або promotions.'));
   for (const [id, level] of Object.entries(profile.levels)) {
-    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || ['constructor', 'prototype'].includes(id)) throw new Error('Некоректний ID юніта.');
-    if (level !== null && typeof level !== 'number') throw new Error('Рівень має бути числом або null.');
-    if(catalog && !unitById(catalog,id)) throw new Error(`Юніт ${id} відсутній у каталозі.`);
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || ['constructor', 'prototype'].includes(id)) throw new Error(msg('Invalid unit ID.', 'Некоректний ID юніта.'));
+    if (level !== null && typeof level !== 'number') throw new Error(msg('Level must be a number or null.', 'Рівень має бути числом або null.'));
+    if(catalog && !unitById(catalog,id)) throw new Error(msg(`Unit ${id} is missing from the catalog.`, `Юніт ${id} відсутній у каталозі.`));
     const u = catalog && unitById(catalog, id);
     numberValue(level, { nullable: true, min: minLevel(u), max: levelLimit(u) });
   }
   for (const [id, promotion] of Object.entries(profile.promotions)) {
-    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || typeof promotion !== 'string' || promotion.length > 100) throw new Error('Некоректний promotion.');
-    if(catalog && (unitById(catalog,id)?.kind !== 'hero' || !promotionById(unitById(catalog,id),promotion))) throw new Error(`Promotion ${promotion} не належить герою ${id}.`);
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || typeof promotion !== 'string' || promotion.length > 100) throw new Error(msg('Invalid promotion.', 'Некоректний promotion.'));
+    if(catalog && (unitById(catalog,id)?.kind !== 'hero' || !promotionById(unitById(catalog,id),promotion))) throw new Error(msg(`Promotion ${promotion} does not belong to hero ${id}.`, `Promotion ${promotion} не належить герою ${id}.`));
   }
+  validateEquipment(profile.equipment, catalog);
+  validateOrbState(profile, catalog);
   return profile;
 }
 export function validateState(state, builtins = []) {
-  if (!state || state.schemaVersion !== SCHEMA_VERSION) throw new Error('Невідома версія файлу. Потрібен GC Planner v2 або міграція v1.');
+  if (!state || state.schemaVersion !== SCHEMA_VERSION) throw new Error(msg('Unknown file version. GC Planner v2 or v1 migration is required.', 'Невідома версія файлу. Потрібен GC Planner v2 або міграція v1.'));
   if (state.updatedAt !== null && (typeof state.updatedAt !== 'string' || !Number.isFinite(Date.parse(state.updatedAt))))
-    throw new Error('Некоректна дата збереження.');
+    throw new Error(msg('Invalid save timestamp.', 'Некоректна дата збереження.'));
   const catalog = validateCatalog(state.catalog);
   builtins.forEach(p => validatePreset(p,catalog));
   if(state.migrationNotes !== undefined && (!Array.isArray(state.migrationNotes) || state.migrationNotes.length > 5000 || !state.migrationNotes.every(n=>typeof n==='string' && n.length<=2000)))
-    throw new Error('Некоректний звіт міграції.');
+    throw new Error(msg('Invalid migration report.', 'Некоректний звіт міграції.'));
   validateProfile(state.profile, catalog);
   if (!Array.isArray(state.customPresets) || state.customPresets.length > 100 ||
-      !Array.isArray(state.snapshots) || state.snapshots.length > 1000) throw new Error('Перевищено ліміт пресетів або snapshots.');
+      !Array.isArray(state.snapshots) || state.snapshots.length > 1000) throw new Error(msg('Preset or snapshot limit exceeded.', 'Перевищено ліміт пресетів або snapshots.'));
   const ids = new Set(builtins.map(p => p.id));
   for (const p of state.customPresets) {
     validatePreset(p, catalog);
-    if (p.status !== 'custom' || ids.has(p.id)) throw new Error('Конфлікт ID власного пресету.');
+    if (p.status !== 'custom' || ids.has(p.id)) throw new Error(msg('Custom preset ID conflict.', 'Конфлікт ID власного пресету.'));
     ids.add(p.id);
   }
-  if (state.activePreset !== null && state.activePreset !== '' && !ids.has(state.activePreset)) throw new Error('Обраний пресет відсутній.');
+  if (state.activePreset !== null && state.activePreset !== '' && !ids.has(state.activePreset)) throw new Error(msg('Selected preset is missing.', 'Обраний пресет відсутній.'));
   const snapshotIds = new Set();
   for (const s of state.snapshots) {
     if (!s || typeof s.id !== 'string' || s.id.length > 100 || snapshotIds.has(s.id) ||
         typeof s.createdAt !== 'string' || !Number.isFinite(Date.parse(s.createdAt)) ||
-        typeof s.label !== 'string' || s.label.length > 100) throw new Error('Некоректний snapshot.');
+        typeof s.label !== 'string' || s.label.length > 100) throw new Error(msg('Invalid snapshot.', 'Некоректний snapshot.'));
     snapshotIds.add(s.id);
     if(s.catalog)validateCatalog(s.catalog);
     validateProfile(s.profile, s.catalog ?? catalog);

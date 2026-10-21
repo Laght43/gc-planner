@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { validateCatalog, supportsPromotion, supportsRole, supportsLevel, slotUsage, migrateV1 } from '../dist/catalog.js';
 import { validatePreset, validateProfile, validateState, analyze, sortUpgrades, initialState, clone } from '../dist/core.js';
 import { createAdmin } from '../dist/admin.js';
+import { getLang, setLang, localizeCatalogData } from '../dist/i18n.js';
 const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
 const {presets}=JSON.parse(await readFile(new URL('../dist/data/presets.json',import.meta.url),'utf8'));
 const entry=(unitId,promotionId=null)=>({unitId,name:unitId,promotionId,roleId:'dps',mode:'ratio',value:.05,priority:1,notes:''});
@@ -11,6 +12,7 @@ const samplePreset={id:'sample-preset',name:'Sample',version:'1.0.0',description
 const preset=rows=>({...clone(samplePreset),variants:{general:rows}});
 
 test('catalog contains base heroes; mutually exclusive branches are nested',()=>{
+  assert.equal(getLang(),'en');
   validateCatalog(catalog);
   assert.equal(presets.length,0);
   assert(!catalog.units.some(u=>u.id==='dark-lightning-archer'||u.id==='dark-bowmaster'));
@@ -41,18 +43,18 @@ test('duplicate base hero with two different promotions is rejected; foreign pro
   assert.throws(()=>validateProfile({name:'test',wave:10,dh:0,levels:{thor:1},promotions:{thor:'Thor'}},catalog));
 });
 test('slot capacity is enforced, partial rosters work, changing capacity is possible',()=>{
-  assert.throws(()=>validatePreset(preset([entry('thor'),entry('edward')]),catalog),/Лідери/);
-  assert.throws(()=>validatePreset(preset([entry('stone-castle-base'),entry('fire-castle-base')]),catalog),/Основа замку/);
-  assert.throws(()=>validatePreset(preset([entry('shield-castle'),entry('lightning-castle'),entry('minigun-castle'),entry('cannon-castle')]),catalog),/Частини замку/);
+  assert.throws(()=>validatePreset(preset([entry('thor'),entry('edward')]),catalog),/Leaders/);
+  assert.throws(()=>validatePreset(preset([entry('stone-castle-base'),entry('fire-castle-base')]),catalog),/Castle Base/);
+  assert.throws(()=>validatePreset(preset([entry('shield-castle'),entry('lightning-castle'),entry('minigun-castle'),entry('cannon-castle')]),catalog),/Castle Parts/);
   validatePreset(preset([entry('shield-castle'),entry('lightning-castle'),entry('minigun-castle'),entry('stone-castle-base')]),catalog);
-  assert.throws(()=>validatePreset(preset([entry('cursed-knife'),entry('thorn-bow')]),catalog),/Скарби \(зброя\)/);
-  assert.throws(()=>validatePreset(preset([entry('devil-horn'),entry('black-pearl'),entry('power-glove'),entry('sharp-arrow'),entry('worthless-coin')]),catalog),/Скарби \(інші\)/);
+  assert.throws(()=>validatePreset(preset([entry('cursed-knife'),entry('thorn-bow')]),catalog),/Treasures \(Weapon\)/);
+  assert.throws(()=>validatePreset(preset([entry('devil-horn'),entry('black-pearl'),entry('power-glove'),entry('sharp-arrow'),entry('worthless-coin')]),catalog),/Treasures \(Other\)/);
   validatePreset(preset([entry('cursed-knife'),entry('devil-horn'),entry('black-pearl'),entry('power-glove'),entry('sharp-arrow')]),catalog);
   const c=clone(catalog);c.categories.find(k=>k.id==='leader').slotLimit=2;
   validatePreset(preset([entry('thor'),entry('edward')]),c);
   const rows=Array.from({length:13},(_,i)=>entry(`new-hero-${i}`));
   c.units.push(...rows.map(r=>({...clone(c.units.find(u=>u.id==='zeus')),id:r.unitId,name:r.unitId,promotions:[]})));
-  assert.throws(()=>validatePreset(preset(rows),c),/Герої/);
+  assert.throws(()=>validatePreset(preset(rows),c),/Heroes/);
   validatePreset(preset(rows.slice(0,2)),c);
   assert.equal(slotUsage(rows.slice(0,2),c).find(k=>k.id==='hero').used,2);
 });
@@ -76,7 +78,7 @@ test('renaming labels preserves references; deleting referenced values blocks co
   const s=initialState(clone(catalog));s.customPresets=[clone(samplePreset)];s.activePreset=samplePreset.id;
   s.catalog.units.find(u=>u.id==='archer').name='Archer renamed';validateState(s,presets);
   assert.equal(analyze(preset([entry('archer')]),{wave:1,levels:{},promotions:{}},0,s.catalog).rows[0].name,'Archer renamed');
-  s.catalog.units=s.catalog.units.filter(u=>u.id!=='archer');assert.throws(()=>validateState(s,presets),/відсутній/);
+  s.catalog.units=s.catalog.units.filter(u=>u.id!=='archer');assert.throws(()=>validateState(s,presets),/missing|відсутній/);
   const c=clone(catalog);c.units.find(u=>u.id==='thor').promotions=[{id:'fake',name:'fake',enabled:true}];assert.throws(()=>validateCatalog(c));
 });
 test('snapshot embeds historical catalog independently of later edits',()=>{
@@ -98,11 +100,78 @@ test('admin edits are drafts, exportable, and cannot commit broken references',a
   try{
     let current=clone(catalog),saved=0;
     const admin=createAdmin({getCatalog:()=>current,onSave:async next=>{validateState(initialState(next),presets);current=next;saved++;},escape:String,icon:()=>'',download:()=>{},toast:()=>{}});
+    assert.match(admin.render(),/Catalog Reference Admin/);
+    setLang('uk');
+    admin.syncLang();
     assert.match(admin.render(),/Адмінпанель довідників/);
+    setLang('en');
+    admin.syncLang();
     admin.input({target:{dataset:{adminPath:'units.0.name'},type:'text',value:'My Town Archers'}});
     assert.equal(current.units[0].name,'Town Archers');assert(admin.hasChanges());
     await admin.click({dataset:{adminAction:'save'}});assert.equal(saved,1);assert.equal(current.units[0].name,'My Town Archers');assert(!admin.hasChanges());
     admin.input({target:{dataset:{adminPath:'units.2.kind'},type:'text',value:'missing-category'}});
     await assert.rejects(()=>admin.click({dataset:{adminAction:'save'}}));assert.equal(saved,1);assert.equal(current.units[2].kind,'leader');
-  }finally{globalThis.document=previousDocument;}
+  }finally{setLang('en');globalThis.document=previousDocument;}
 });
+test('catalog excludes standalone promotion duplicate (death-worm), keeps ice-sorceress hero and handles migration',()=>{
+  assert.equal(catalog.units.some(u => u.id === 'death-worm'), false);
+  assert.equal(catalog.units.some(u => u.id === 'ice-sorceress'), true);
+  assert.equal(catalog.units.some(u => u.id === 'worm'), true);
+  assert.equal(catalog.units.some(u => u.id === 'ice-mage'), true);
+  assert.equal(catalog.units.filter(u => u.kind === 'tower').length, 11);
+  assert.equal(catalog.units.filter(u => u.kind === 'hero').length, 43);
+  assert.equal(catalog.units.length, 141);
+
+  const oldWithDuplicates = {
+    schemaVersion: 1,
+    updatedAt: null,
+    activePreset: null,
+    profile: {
+      name: 'Legacy Duplicates',
+      wave: 50000,
+      dh: 0,
+      levels: { 'death-worm': 400, 'worm': 200, 'ice-sorcerer': 350 },
+      promotions: {}
+    },
+    customPresets: [{
+      id: 'custom-deck',
+      name: 'Custom Deck',
+      version: '1.0.0',
+      description: '',
+      status: 'custom',
+      updated: '2026-10-21',
+      sourceIds: [],
+      changelog: [],
+      variants: {
+        general: [
+          { unitId: 'death-worm', name: 'Death Worm', role: 'DPS', mode: 'fixed', value: 500, priority: 1, notes: '' },
+          { unitId: 'ice-sorcerer', name: 'Ice Sorcerer', role: 'Support', mode: 'fixed', value: 300, priority: 2, notes: '' }
+        ]
+      }
+    }],
+    snapshots: []
+  };
+
+  const migrated = migrateV1(oldWithDuplicates, catalog);
+  assert.equal(migrated.profile.levels.worm, 400);
+  assert.equal('death-worm' in migrated.profile.levels, false);
+  assert.equal(migrated.profile.levels['ice-sorceress'], 350);
+  assert.equal('ice-sorcerer' in migrated.profile.levels, false);
+  assert.equal(migrated.customPresets[0].variants.general[0].unitId, 'worm');
+  assert.equal(migrated.customPresets[0].variants.general[1].unitId, 'ice-sorceress');
+});
+
+test('catalog localization switches between English and Ukrainian defaults while preserving custom edits',()=>{
+  const c=clone(catalog);
+  localizeCatalogData(c,'uk');
+  assert.equal(c.categories.find(x=>x.id==='hero').name,'Герої');
+  assert.equal(c.currencies.find(x=>x.id==='gold').name,'Золото');
+  assert.match(c.units.find(u=>u.id==='thor').notes,/Лідер/);
+  c.categories.find(x=>x.id==='hero').name='My Custom Heroes';
+  localizeCatalogData(c,'en');
+  assert.equal(c.categories.find(x=>x.id==='hero').name,'My Custom Heroes');
+  assert.equal(c.categories.find(x=>x.id==='leader').name,'Leaders');
+  assert.equal(c.currencies.find(x=>x.id==='gold').name,'Gold');
+  assert.match(c.units.find(u=>u.id==='thor').notes,/Leader \(Lightning\)/);
+});
+
