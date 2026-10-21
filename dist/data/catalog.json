@@ -128,38 +128,6 @@
       "enabled": true
     }
   ],
-  "dhModes": [
-    {
-      "id": "0",
-      "name": "No DH",
-      "enabled": true
-    },
-    {
-      "id": "1",
-      "name": "DH +1",
-      "enabled": true
-    },
-    {
-      "id": "2",
-      "name": "DH +2",
-      "enabled": true
-    },
-    {
-      "id": "3",
-      "name": "DH +3",
-      "enabled": true
-    },
-    {
-      "id": "4",
-      "name": "DH +4",
-      "enabled": true
-    },
-    {
-      "id": "5",
-      "name": "DH +5",
-      "enabled": true
-    }
-  ],
   "units": [
     {
       "id": "town-archers",

@@ -26,7 +26,7 @@ export function createAdmin({ getCatalog, onSave, escape: esc, icon, download, t
     const a = ui().admin, sections = getSections(), fixed=section==='targetModes';
     return `<div class="section-heading"><h2>${sections.find(s=>s[0]===section)[1]}</h2>${fixed?'':`<button type="button" class="button secondary" data-admin-action="add-option">${icon('plus')} ${a.btnAddOption}</button>`}</div>
       ${fixed?`<p class="muted">${a.targetModesHint}</p>`:''}
-      <div class="table-wrap admin-table"><table><thead><tr><th>${section==='dhModes'?a.thDhLevel:a.thStableId}</th><th>${a.thDisplayName}</th><th>${a.thEnabled}</th><th></th></tr></thead><tbody>${draft[section].map((o,i)=>`<tr><td>${section==='dhModes'?input(`${section}.${i}.id`,o.id,'text',`inputmode="numeric" pattern="[0-9]{1,2}" aria-label="${esc(a.ariaDhLevel)}"`):`<code>${esc(o.id)}</code>`}</td><td>${input(`${section}.${i}.name`,o.name,'text',`maxlength="100" aria-label="${esc(a.ariaOptionName)}" required`)}</td><td>${check(`${section}.${i}.enabled`,o.enabled)}</td><td>${fixed?'':remove(section,i,o.name)}</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="table-wrap admin-table"><table><thead><tr><th>${a.thStableId}</th><th>${a.thDisplayName}</th><th>${a.thEnabled}</th><th></th></tr></thead><tbody>${draft[section].map((o,i)=>`<tr><td><code>${esc(o.id)}</code></td><td>${input(`${section}.${i}.name`,o.name,'text',`maxlength="100" aria-label="${esc(a.ariaOptionName)}" required`)}</td><td>${check(`${section}.${i}.enabled`,o.enabled)}</td><td>${fixed?'':remove(section,i,o.name)}</td></tr>`).join('')}</tbody></table></div>`;
   }
   function unitsPage() {
     const a = ui().admin;
@@ -84,7 +84,7 @@ export function createAdmin({ getCatalog, onSave, escape: esc, icon, download, t
       if(action==='add-promotion')draft.units.find(u=>u.id===heroId).promotions.push({id:uid('promotion'),name:'',enabled:true});
       if(action==='add-category')draft.categories.push({id:uid('category'),name:'',slotLimit:null});
       if(action==='add-option'){
-        const id=section==='dhModes'?String(Array.from({length:100},(_,i)=>i).find(i=>!draft.dhModes.some(d=>d.id===String(i)))):uid('option');
+        const id=uid('option');
         draft[section].push({id,name:'',enabled:true});
       }
       if(action==='remove') {

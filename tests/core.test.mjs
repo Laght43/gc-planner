@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { analyze, evaluate, sortUpgrades, numberValue, validateState, validatePreset, initialState, newProfile, compareSnapshots, clone } from '../dist/core.js';
+import { analyze, evaluate, sortUpgrades, numberValue, validateState, validatePreset, initialState, newProfile, demoProfile, migrateGlobalDh, compareSnapshots, clone } from '../dist/core.js';
 const { presets } = JSON.parse(await readFile(new URL('../dist/data/presets.json', import.meta.url), 'utf8'));
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
 const e = (id, value = .05, mode = 'ratio', priority = 1) => ({ unitId:id, name:id, roleId:'dps', promotionId:null, mode, value, priority, notes:'' });
@@ -50,6 +50,38 @@ test('DH fallback never pretends to be a verified DH variant', () => {
   assert.equal(analyze(pr,account,1).specific,false);
   assert.equal(analyze(pr,account,2).specific,true);
   assert.equal(analyze(pr,account,2).rows[0].target,8);
+});
+test('new profiles omit global DH; default analysis ignores legacy DH settings and DH0 variants', () => {
+  for (const profile of [newProfile(), demoProfile()]) assert.equal(Object.hasOwn(profile, 'dh'), false);
+  const pr = preset([e('thor', .05)]);
+  pr.variants['0'] = [e('thor', .08)];
+  const account = { ...p(100, { thor: 5 }), dh: 0 };
+  assert.equal(analyze(pr, account).rows[0].target, 5);
+  account.dh = 5;
+  assert.equal(analyze(pr, account).rows[0].target, 5);
+});
+test('old backups and snapshots lose global DH on restore/export without changing Devil Horn or presets', () => {
+  const state = initialState(clone(catalog));
+  state.profile.dh = 5;
+  state.profile.levels['devil-horn'] = 3;
+  state.catalog.dhModes = [{ id: '0', name: 'No DH', enabled: true }];
+  const legacyPreset = clone(samplePreset);
+  legacyPreset.variants['0'] = clone(legacyPreset.variants.general);
+  state.customPresets = [clone(legacyPreset)];
+  state.snapshots = [{ id: 'old-snapshot', label: 'Old snapshot', createdAt: '2026-10-21T12:00:00Z',
+    profile: clone(state.profile), catalog: clone(state.catalog), preset: clone(legacyPreset) }];
+  state.snapshots[0].profile.dh = 0;
+  const restored = validateState(JSON.parse(JSON.stringify(state)));
+  const exported = JSON.parse(JSON.stringify(restored));
+  for (const record of [exported, ...exported.snapshots]) {
+    assert.equal(Object.hasOwn(record.profile, 'dh'), false);
+    assert.equal(Object.hasOwn(record.catalog, 'dhModes'), false);
+    assert.equal(record.profile.levels['devil-horn'], 3);
+  }
+  assert.deepEqual(exported.customPresets, state.customPresets);
+  assert.deepEqual(exported.snapshots[0].preset, legacyPreset);
+  assert.equal(migrateGlobalDh(restored), false);
+  validateState(exported);
 });
 test('number parser rejects invalid, fractional levels, infinity and negatives', () => {
   for(const v of [-1,NaN,Infinity,1.5,'no','1e999',{},true])assert.throws(()=>numberValue(v));

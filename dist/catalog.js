@@ -12,7 +12,7 @@ export const supportsRole = unit => ['hero', 'leader'].includes(unit?.kind);
 export const supportsLevel = unit => !!unit && unit.kind !== 'building' && !(unit.kind === 'treasure' && unit.maxLevel === 1);
 export function validateCatalog(c) {
   assert(c && c.schemaVersion === 1, msg('Unknown catalog version.', 'Невідома версія каталогу.'));
-  for (const key of ['categories','roles','currencies','targetModes','dhModes','units']) {
+  for (const key of ['categories','roles','currencies','targetModes','units']) {
     assert(Array.isArray(c[key]) && c[key].length <= 500, msg(`Invalid list ${key} (up to 500 entries).`, `Некоректний список ${key} (до 500 записів).`));
     const seen = new Set();
     for (const item of c[key]) {
@@ -21,13 +21,11 @@ export function validateCatalog(c) {
       if (key !== 'categories') assert(typeof item.enabled === 'boolean', msg(`Enabled flag required: ${item.name}.`, `Потрібний прапорець активності: ${item.name}.`));
     }
   }
-  assert(c.categories.length && c.roles.length && c.targetModes.length && c.dhModes.length, msg('Categories, roles, target modes, and DH lists cannot be empty.', 'Списки категорій, ролей, цілей і DH не можуть бути порожніми.'));
+  assert(c.categories.length && c.roles.length && c.targetModes.length, msg('Categories, roles, and target mode lists cannot be empty.', 'Списки категорій, ролей і цілей не можуть бути порожніми.'));
   for (const category of c.categories) assert(category.slotLimit === null || Number.isInteger(category.slotLimit) && category.slotLimit >= 1 && category.slotLimit <= 100, msg(`Slot limit for ${category.name}: integer 1–100 or blank.`, `Ліміт слотів ${category.name}: ціле 1–100 або порожньо.`));
-  for (const key of ['roles','targetModes','dhModes']) assert(c[key].some(o=>o.enabled), msg(`At least one enabled option is required in ${key}.`, `У списку ${key} потрібне хоча б одне доступне значення.`));
+  for (const key of ['roles','targetModes']) assert(c[key].some(o=>o.enabled), msg(`At least one enabled option is required in ${key}.`, `У списку ${key} потрібне хоча б одне доступне значення.`));
   assert(c.targetModes.some(o=>o.enabled && ['none','optional'].includes(o.id)), msg('Keep "No target" or "Optional" enabled for adding new units.', 'Залиште доступним «Без цілі» або «Опціонально» для додавання нових юнітів.'));
   for (const mode of c.targetModes) assert(['ratio','fixed','none','optional'].includes(mode.id), msg('Four target modes are supported; you can edit their labels and availability.', 'Доступні чотири алгоритми цілей; можна змінити їхні назви й доступність.'));
-  for (const dh of c.dhModes) assert(/^(0|[1-9]\d?)$/.test(dh.id), msg('DH ID must be an integer from 0 to 99.', 'ID DH має бути цілим від 0 до 99.'));
-  assert(c.dhModes.some(d => d.id === '0'), msg('Keep "No DH" mode with ID 0.', 'Залиште режим «Без DH» з ID 0.'));
   const names = new Set();
   for (const unit of c.units) {
     const normalizedName=unit.name.trim().toLowerCase();
@@ -45,6 +43,8 @@ export function validateCatalog(c) {
       ids.add(p.id);
     }
   }
+  // Older catalog exports still contain this retired account-wide setting.
+  delete c.dhModes;
   return c;
 }
 export function validateEntryReference(entry, catalog) {

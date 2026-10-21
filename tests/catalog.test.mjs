@@ -11,6 +11,13 @@ const entry=(unitId,promotionId=null)=>({unitId,name:unitId,promotionId,roleId:'
 const samplePreset={id:'sample-preset',name:'Sample',version:'1.0.0',description:'',status:'custom',updated:'2026-10-20',sourceIds:[],changelog:[],variants:{general:[entry('archer','dark-lightning-archer'),entry('thor')]}};
 const preset=rows=>({...clone(samplePreset),variants:{general:rows}});
 
+test('catalog import accepts and removes the retired DH mode list',()=>{
+  const legacy=clone(catalog);
+  legacy.dhModes=[{id:'0',name:'No DH',enabled:true}];
+  assert.equal(Object.hasOwn(validateCatalog(legacy),'dhModes'),false);
+  assert.equal(Object.hasOwn(validateCatalog(clone(catalog)),'dhModes'),false);
+});
+
 test('catalog contains base heroes; mutually exclusive branches are nested',()=>{
   assert.equal(getLang(),'en');
   validateCatalog(catalog);

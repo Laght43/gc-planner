@@ -51,14 +51,6 @@ const CATALOG_LABELS_UK = {
     fixed: 'Фіксований рівень',
     none: 'Без цілі',
     optional: 'Опціонально'
-  },
-  dhModes: {
-    '0': 'Без DH',
-    '1': 'DH +1',
-    '2': 'DH +2',
-    '3': 'DH +3',
-    '4': 'DH +4',
-    '5': 'DH +5'
   }
 };
 
@@ -94,14 +86,6 @@ const CATALOG_LABELS_EN = {
     fixed: 'Fixed level',
     none: 'No target',
     optional: 'Optional'
-  },
-  dhModes: {
-    '0': 'No DH',
-    '1': 'DH +1',
-    '2': 'DH +2',
-    '3': 'DH +3',
-    '4': 'DH +4',
-    '5': 'DH +5'
   }
 };
 
@@ -795,13 +779,11 @@ export const STRINGS = {
       secTargetModes: 'Target Modes',
       btnAddOption: 'Add value',
       targetModesHint: 'Configure display names and availability of the four calculation modes. Adding new calculation algorithms requires code changes.',
-      thDhLevel: 'DH Level',
       thStableId: 'Stable ID',
       thDisplayName: 'Display Name',
       thEnabled: 'Enabled',
       ariaEnabled: 'Available for selection',
       ariaRemove: label => `Remove ${label}`,
-      ariaDhLevel: 'DH Level',
       ariaOptionName: 'Option name',
       filterCategory: 'Category',
       allCategories: 'All categories',
@@ -1173,13 +1155,11 @@ export const STRINGS = {
       secTargetModes: 'Типи цілей',
       btnAddOption: 'Додати значення',
       targetModesHint: 'Тут налаштовуються назви та доступність чотирьох типів розрахунку. Новий алгоритм потребує окремої реалізації.',
-      thDhLevel: 'Рівень DH',
       thStableId: 'Стабільний ID',
       thDisplayName: 'Назва у списку',
       thEnabled: 'Активний',
       ariaEnabled: 'Доступний для вибору',
       ariaRemove: label => `Видалити ${label}`,
-      ariaDhLevel: 'Рівень DH',
       ariaOptionName: 'Назва значення',
       filterCategory: 'Категорія',
       allCategories: 'Усі категорії',
@@ -1254,7 +1234,7 @@ export function localizeUnitNotes(unit, lang = currentLang) {
 
 export function localizeCatalogData(catalog, lang = currentLang) {
   if (!catalog) return catalog;
-  for (const section of ['categories', 'roles', 'currencies', 'targetModes', 'dhModes']) {
+  for (const section of ['categories', 'roles', 'currencies', 'targetModes']) {
     if (Array.isArray(catalog[section])) {
       for (const item of catalog[section]) {
         item.name = localizeCatalogItemName(section, item, lang);

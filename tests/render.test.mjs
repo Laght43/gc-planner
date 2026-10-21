@@ -222,6 +222,60 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     await click({adminAction:'save'});
     const persisted=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(persisted.schemaVersion,2);assert.equal(persisted.catalog.units[2].name,'Custom Thor');
+    assert.equal(Object.hasOwn(persisted.profile,'dh'),false);
+    assert.equal(Object.hasOwn(persisted.catalog,'dhModes'),false);
     await route('dashboard');assert.match(nodes['#page-content'].innerHTML,/Custom Thor/);
+
+    // An older save arriving from another tab must also export without global DH.
+    persisted.profile.dh=0;
+    persisted.catalog.dhModes=[{id:'0',name:'No DH',enabled:true}];
+    windowHandlers.storage({key:'gc-planner:v1',newValue:JSON.stringify(persisted)});
+    let download;
+    document.createElement=()=>({click(){download=saved.fetch(this.href).then(r=>r.json());}});
+    await click({action:'export'});
+    const exported=await download;
+    assert.equal(Object.hasOwn(exported.profile,'dh'),false);
+    assert.equal(Object.hasOwn(exported.catalog,'dhModes'),false);
   } finally {timers.forEach(clearTimeout);globalThis.setTimeout=realSetTimeout;for(const key of globals)if(saved[key]===undefined)delete globalThis[key];else globalThis[key]=saved[key];}
+});
+
+test('startup cleans global DH from an existing browser save before exporting',async()=>{
+  const keys=['document','window','location','localStorage','fetch'];
+  const saved=Object.fromEntries(keys.map(k=>[k,globalThis[k]]));
+  const {initialState}=await import('../dist/core.js');
+  const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
+  const state=initialState(catalog);
+  state.profile.dh=4;
+  state.profile.wave=10000;
+  state.profile.levels['devil-horn']=2;
+  state.catalog.dhModes=[{id:'0',name:'No DH',enabled:true}];
+  const storage=new Map([['gc-planner:v1',JSON.stringify(state)]]);
+  const handlers={},timers=[];
+  const realSetTimeout=globalThis.setTimeout;
+  globalThis.setTimeout=(fn,ms,...args)=>{const id=realSetTimeout(fn,ms,...args);timers.push(id);return id;};
+  const nodes=new Map();
+  let download;
+  globalThis.document={documentElement:{lang:'en'},title:'',
+    querySelector:s=>{if(!nodes.has(s))nodes.set(s,{innerHTML:'',textContent:'',classList:{add(){},remove(){}}});return nodes.get(s);},
+    querySelectorAll:()=>[],addEventListener:(type,f)=>(handlers[type]??=[]).push(f),
+    createElement:()=>({click(){download=saved.fetch(this.href).then(r=>r.json());}})};
+  globalThis.window={addEventListener(){},scrollTo(){}};
+  globalThis.location={hash:'#data'};
+  globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+  globalThis.fetch=async url=>({ok:true,json:async()=>JSON.parse(await readFile(new URL(`../dist/${url.replace('./','')}`,import.meta.url),'utf8'))});
+  try {
+    await import('../dist/app.js?legacy-dh-startup');
+    for(let i=0;i<100&&!nodes.get('#page-content')?.innerHTML;i++)await new Promise(r=>setTimeout(r,10));
+    const cleaned=JSON.parse(storage.get('gc-planner:v1'));
+    assert.equal(Object.hasOwn(cleaned.profile,'dh'),false);
+    assert.equal(Object.hasOwn(cleaned.catalog,'dhModes'),false);
+    const button={dataset:{action:'export'}};
+    for(const handler of handlers.click)handler({target:{closest:s=>s.includes('data-admin-action')?null:button},preventDefault(){}});
+    const exported=await download;
+    assert.deepEqual(exported,cleaned);
+    assert.equal(exported.profile.levels['devil-horn'],2);
+  } finally {
+    timers.forEach(clearTimeout);globalThis.setTimeout=realSetTimeout;
+    for(const k of keys)if(saved[k]===undefined)delete globalThis[k];else globalThis[k]=saved[k];
+  }
 });

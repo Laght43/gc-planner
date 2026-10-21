@@ -37,7 +37,6 @@ export function validatePreset(preset, catalog = null) {
   if (!variants.length || variants.length > 101) throw new Error(msg('At least one target set is required.', 'Потрібен хоча б один набір цілей.'));
   for (const [key, entries] of variants) {
     if (!(key === 'general' || /^(0|[1-9]\d?)$/.test(key)) || !Array.isArray(entries) || entries.length > 100) throw new Error(msg('Invalid DH variant.', 'Некоректний набір DH.'));
-    if (catalog && key !== 'general' && !catalog.dhModes.some(d => d.id === key)) throw new Error(msg(`DH mode ${key} is missing from the catalog.`, `Режим DH ${key} відсутній у каталозі.`));
     const ids = new Set();
     for (const e of entries) {
       if (!e || !id(e.unitId) || ids.has(e.unitId) || !text(e.name, 100) || !e.name.trim() ||
@@ -80,7 +79,9 @@ export function ensureCoreEntries(entries = [], catalog = null) {
   }
   return list;
 }
-export function entriesFor(preset, dh = 0) {
+// Numeric variants are retained only for compatibility with older presets.
+export function entriesFor(preset, dh = null) {
+  if (dh === null) return { entries: preset.variants.general ?? Object.values(preset.variants)[0] ?? [], specific: false };
   const specific = Object.hasOwn(preset.variants, String(dh));
   return { entries: preset.variants[String(dh)] ?? preset.variants.general ?? [], specific };
 }
@@ -99,7 +100,7 @@ export function evaluate(entry, profile) {
   return { ...entry, current, target, progress, status, deficit: progress === null ? null : Math.max(0, target - current),
     difference: progress === null ? null : current - target, actualRatio: current !== null && profile.wave > 0 ? current / profile.wave : null };
 }
-export function analyze(preset, profile, dh = profile.dh, catalog = null) {
+export function analyze(preset, profile, dh = null, catalog = null) {
   const { entries, specific } = entriesFor(preset, dh);
   const rows = entries.map(e => {
     const u = catalog ? unitById(catalog, e.unitId) : null;
@@ -126,21 +127,19 @@ export function sortUpgrades(rows, mode = 'relative') {
     a.priority - b.priority || a.name.localeCompare(b.name));
 }
 export function newProfile() {
-  return { name: ui().defaultProfileName, wave: null, dh: 0, levels: {}, promotions: {}, equipment: {} };
+  return { name: ui().defaultProfileName, wave: null, levels: {}, promotions: {}, equipment: {} };
 }
 export function initialState(catalog = null) {
   return { schemaVersion: SCHEMA_VERSION, catalog, profile: newProfile(), activePreset: null, customPresets: [], snapshots: [], updatedAt: null };
 }
 export function demoProfile() {
-  return { name: ui().demoProfileName, wave: 120000, dh: 0, promotions: {archer:'dark-lightning-archer',assassin:'dark-assassin','white-mage':'pure-wizard'},
+  return { name: ui().demoProfileName, wave: 120000, promotions: {archer:'dark-lightning-archer',assassin:'dark-assassin','white-mage':'pure-wizard'},
     levels: { 'town-archers': 11200, thor: 5100, zeus: 3550, archer: 3780, castle: 6900, 'dark-skeleton': 31, assassin: 51, 'white-mage': 21 } };
 }
 export function validateProfile(profile, catalog = null) {
   if (!profile || typeof profile.name !== 'string' || profile.name.length > 100) throw new Error(msg('Invalid profile.', 'Некоректний профіль.'));
-  if ((profile.wave !== null && typeof profile.wave !== 'number') || typeof profile.dh !== 'number') throw new Error(msg('Wave and DH must be numbers.', 'Wave та DH мають бути числами.'));
+  if (profile.wave !== null && typeof profile.wave !== 'number') throw new Error(msg('Wave must be a number.', 'Wave має бути числом.'));
   numberValue(profile.wave, { nullable: true, min: 1 });
-  numberValue(profile.dh, { max: 99 });
-  if(catalog && !catalog.dhModes.some(d => Number(d.id) === profile.dh)) throw new Error(msg('Selected DH is missing from the catalog.', 'Обраний DH відсутній у каталозі.'));
   if (!profile.levels || Array.isArray(profile.levels) || typeof profile.levels !== 'object' ||
       Object.keys(profile.levels).length > 500 || !profile.promotions || typeof profile.promotions !== 'object' || Array.isArray(profile.promotions))
     throw new Error(msg('Invalid levels or promotions.', 'Некоректні рівні або promotions.'));
@@ -158,6 +157,20 @@ export function validateProfile(profile, catalog = null) {
   validateEquipment(profile.equipment, catalog);
   validateOrbState(profile, catalog);
   return profile;
+}
+// Remove the retired account-wide setting; Devil Horn remains in profile.levels.
+export function migrateGlobalDh(state) {
+  let changed = false;
+  const remove = (object, key) => {
+    if (object && Object.hasOwn(object, key)) { delete object[key]; changed = true; }
+  };
+  remove(state?.profile, 'dh');
+  remove(state?.catalog, 'dhModes');
+  for (const snapshot of Array.isArray(state?.snapshots) ? state.snapshots : []) {
+    remove(snapshot?.profile, 'dh');
+    remove(snapshot?.catalog, 'dhModes');
+  }
+  return changed;
 }
 export function validateState(state, builtins = []) {
   if (!state || state.schemaVersion !== SCHEMA_VERSION) throw new Error(msg('Unknown file version. GC Planner v2 or v1 migration is required.', 'Невідома версія файлу. Потрібен GC Planner v2 або міграція v1.'));
@@ -187,6 +200,7 @@ export function validateState(state, builtins = []) {
     validateProfile(s.profile, s.catalog ?? catalog);
     validatePreset(s.preset, s.catalog ?? catalog);
   }
+  migrateGlobalDh(state);
   return state;
 }
 export function compareSnapshots(a, b) {

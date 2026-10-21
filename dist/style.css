@@ -165,7 +165,7 @@ select option{background:#1c271f;color:#eef3e8}
 .accent-icon{display:inline-grid;place-items:center;background:#2b3c23;color:var(--accent);width:30px;height:30px;border-radius:7px}
 .accent-icon .icon{width:17px;height:17px}
 .upgrades-panel{background:linear-gradient(140deg,#202b20,#18211b);border-color:#3c4c32}
-.upgrades-panel>.muted,.dh-panel>.muted{font-size:10px;margin:0 0 17px}
+.upgrades-panel>.muted{font-size:10px;margin:0 0 17px}
 .sort-label{display:flex;justify-content:space-between;gap:5px;align-items:center;color:#8fa18d;font-size:8px;border-bottom:1px solid #35422e;padding-bottom:13px;margin-bottom:0}
 .sort-label select{font-size:9px;color:#c4d1bd;background:transparent;border:0;max-width:210px;padding:3px}
 .upgrade-list{padding:0;list-style:none;margin:0 0 18px}
@@ -180,8 +180,6 @@ select option{background:#1c271f;color:#eef3e8}
 .upgrade-body>small>span{margin:0 3px;color:#6f806d}
 .upgrade-body .progress{height:3px}
 .upgrades-panel>.button{font-size:10px;padding:9px;justify-content:space-between}
-.dh-list>div{display:flex;justify-content:space-between;padding:10px 0;font-size:11px}
-.dh-list>div>span:last-child{font-size:10px}
 .fine-print{font-size:9px;color:#8b9c90;border-top:1px solid var(--border);padding-top:14px;margin-top:12px;margin-bottom:0;line-height:1.8}
 .source-strip{display:flex;gap:10px;color:#92a08d;padding:0 3px;font-size:9px}
 .source-strip>.icon{width:17px;height:17px;margin-top:3px}

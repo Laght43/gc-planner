@@ -1,4 +1,4 @@
-import { clone, initialState, demoProfile, newProfile, validateState, validatePreset, validateProfile, numberValue,
+import { clone, migrateGlobalDh, initialState, demoProfile, newProfile, validateState, validatePreset, validateProfile, numberValue,
   analyze as coreAnalyze, sortUpgrades, compareSnapshots, entriesFor, CORE_UNIT_IDS, ensureCoreEntries } from './core.js';
 
 import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, supportsLevel, slotUsage, validateDeck, minLevel, levelLimit, migrateV1 } from './catalog.js';
@@ -22,7 +22,7 @@ const ratio = n => n === null || n === undefined ? '—' : new Intl.NumberFormat
 const date = value => new Date(value).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 const signed = n => n === null ? '—' : `${n > 0 ? '+' : ''}${fmt(n)}`;
 const isCoreUnit = id => CORE_UNIT_IDS.includes(id);
-const analyze = (preset, p) => coreAnalyze(preset, p, 0, catalog);
+const analyze = (preset, p) => coreAnalyze(preset, p, null, catalog);
 const options = (items, selected, empty = null) => (empty === null ? '' : `<option value="">${escape(empty)}</option>`) + items.filter(x => x.enabled !== false || x.id === selected).map(x => `<option value="${escape(x.id)}" ${x.id === selected ? 'selected' : ''}>${escape(x.name)}${x.enabled === false ? ui().disabledSuffix : ''}</option>`).join('');
 const promotionControl = (id,value,attrs,label) => { const u=unitById(catalog,id); return supportsPromotion(u) ? `<label>${label}<select ${attrs}>${options(u.promotions,value,ui().notSelected)}</select></label>` : ''; };
 const roleControl = (id,value,attrs,label) => { const u=unitById(catalog,id); return supportsRole(u) ? `<label>${label}<select ${attrs}>${options(catalog.roles,value)}</select></label>` : ''; };
@@ -62,7 +62,7 @@ let storageError = '', corrupt = null, draft = null, draftKey = 'general', edito
 const equipmentEditor = createEquipmentEditor({
   getCatalog: () => catalog,
   getProfile: () => state.profile,
-  getActiveIds: () => entriesFor(active(), 0).entries.map(e => e.unitId),
+  getActiveIds: () => entriesFor(active()).entries.map(e => e.unitId),
   escape,
   onSave: (id, loadout, orbDraft) => {
     const next = clone(state.profile);
@@ -79,7 +79,7 @@ const active = () => {
   const p = list.find(p => p.id === state.activePreset) ?? list[0] ?? emptyPreset();
   return { ...p, variants: { ...p.variants, general: ensureCoreEntries(p.variants.general ?? Object.values(p.variants)[0] ?? [], catalog) } };
 };
-const profile = () => demo ? { ...demoProfile(), dh: 0 } : state.profile;
+const profile = () => demo ? demoProfile() : state.profile;
 const avatar = row => {
   const u = units.find(u => u.id === row.unitId) ?? { icon: 'target', color: 'teal' };
   return `<span class="avatar ${u.color}">${icon(u.icon)}</span>`;
@@ -342,7 +342,7 @@ function profileDialog() {
   const s = ui(), p = demo ? clone(state.profile) : clone(profile());
   const a = analyze(active(), p);
   const rowMap = new Map(a.rows.map(r => [r.unitId, r]));
-  const ids=[...new Set([...entriesFor(active(),0).entries.map(e=>e.unitId),...Object.keys(p.levels)])].filter(id => !isCoreUnit(id));
+  const ids=[...new Set([...entriesFor(active()).entries.map(e=>e.unitId),...Object.keys(p.levels)])].filter(id => !isCoreUnit(id));
   const list=ids.map(id=>unitById(catalog,id)).filter(u => {
     if (!u) return false;
     const canUpdateLevel = supportsLevel(u) && !isMaxedUnit(u, p.levels[u.id]);
@@ -412,12 +412,12 @@ async function action(name, button) {
   if(name==='level') {
     const u=unitById(catalog,id);
     if(!supportsLevel(u)) return;
-    const e=entriesFor(active(),0).entries.find(e=>e.unitId===id) ?? { unitId: id, name: u?.name ?? id, notes: u?.notes ?? '' };
+    const e=entriesFor(active()).entries.find(e=>e.unitId===id) ?? { unitId: id, name: u?.name ?? id, notes: u?.notes ?? '' };
     if(demo) return startDialog();
     showDialog(escape(e.name),`<form id="level-form" data-id="${escape(id)}"><label>${s.levelDialogField}${levelCapLabel(u)}<input name="level" type="number" min="${minLevel(u)}" max="${levelLimit(u)}" step="1" value="${state.profile.levels[id]??''}" placeholder="${escape(s.placeholderNoData)}" autofocus></label><p class="muted">${escape(e.notes || u?.notes || '')}</p><p class="form-error" role="alert"></p><div class="dialog-actions"><button class="button primary">${s.btnSave}</button></div></form>`);return;
   }
   if(name==='details') {
-    const e=entriesFor(active(),0).entries.find(e=>e.unitId===id);
+    const e=entriesFor(active()).entries.find(e=>e.unitId===id);
     showDialog(escape(e.name),`<p>${escape(e.notes)}</p><p class="muted">${s.detailsDialogHint}</p>`);return;
   }
   if(name==='edit-active') {
@@ -485,10 +485,10 @@ document.addEventListener('submit',event=>{
   const data=new FormData(f), s=ui();
   try {
     if(f.id==='start-form'){
-      const p=clone(state.profile);p.name=String(data.get('name')).trim();p.wave=numberValue(data.get('wave'),{nullable:true,min:1});p.dh=0;
+      const p=clone(state.profile);p.name=String(data.get('name')).trim();p.wave=numberValue(data.get('wave'),{nullable:true,min:1});
       validateProfile(p,catalog);state.profile=p;demo=false;
     } else if(f.id==='profile-form'){
-      const p=clone(state.profile);p.name=String(data.get('name')).trim();p.wave=numberValue(data.get('wave'),{nullable:true,min:1});p.dh=0;
+      const p=clone(state.profile);p.name=String(data.get('name')).trim();p.wave=numberValue(data.get('wave'),{nullable:true,min:1});
       for(const id of Object.keys(p.levels)){if(!supportsLevel(unitById(catalog,id)))delete p.levels[id];}
       for(const [key,value]of data){if(key.startsWith('level:')){const u=unitById(catalog,key.slice(6));if(supportsLevel(u))p.levels[key.slice(6)]=numberValue(value,{nullable:true,min:minLevel(u),max:levelLimit(u)});}if(key.startsWith('promotion:')){if(value)p.promotions[key.slice(10)]=value;else delete p.promotions[key.slice(10)];}}
       validateProfile(p,catalog);state.profile=p;demo=false;
@@ -588,14 +588,6 @@ function syncCatalog(target, base) {
       }
     }
   }
-  if (Array.isArray(target.dhModes) && Array.isArray(base.dhModes)) {
-    for (const bd of base.dhModes) {
-      if (!target.dhModes.some(d => d.id === bd.id)) {
-        target.dhModes.push(clone(bd));
-        changed = true;
-      }
-    }
-  }
   const names = new Set(target.units.map(u => u.name.trim().toLowerCase()));
   for (const bu of base.units) {
     const tu = target.units.find(u => u.id === bu.id);
@@ -659,7 +651,7 @@ async function init(){
   admin=createAdmin({getCatalog:()=>catalog,escape,icon,download,toast,onSave:async c=>{const candidate={...state,catalog:c,updatedAt:new Date().toISOString()};validateState(candidate,builtins);if(corrupt!==null)throw new Error(ui().toastCorruptBlock);localStorage.setItem(KEY,JSON.stringify(candidate));state=candidate;catalog=c;units=c.units;storageError='';}});
   try{
     const raw=localStorage.getItem(KEY);
-    if(raw){try{let loaded=JSON.parse(raw);if(loaded.schemaVersion===1){loaded=migrateV1(loaded,defaultCatalog);if(loaded.activePreset && !builtins.some(p=>p.id===loaded.activePreset) && !loaded.customPresets?.some(p=>p.id===loaded.activePreset))loaded.activePreset=loaded.customPresets?.[0]?.id ?? null;validateState(loaded,builtins);localStorage.setItem(KEY+':backup-v1',raw);localStorage.setItem(KEY,JSON.stringify(loaded));}migrateEquipmentState(loaded);let synced=syncCatalog(loaded.catalog,defaultCatalog);
+    if(raw){try{let loaded=JSON.parse(raw);if(loaded.schemaVersion===1){loaded=migrateV1(loaded,defaultCatalog);if(loaded.activePreset && !builtins.some(p=>p.id===loaded.activePreset) && !loaded.customPresets?.some(p=>p.id===loaded.activePreset))loaded.activePreset=loaded.customPresets?.[0]?.id ?? null;validateState(loaded,builtins);localStorage.setItem(KEY+':backup-v1',raw);localStorage.setItem(KEY,JSON.stringify(loaded));}migrateEquipmentState(loaded);let synced=migrateGlobalDh(loaded);synced=syncCatalog(loaded.catalog,defaultCatalog)||synced;
     if(loaded.profile?.levels){
       if(Object.hasOwn(loaded.profile.levels,'death-worm')){loaded.profile.levels.worm=Math.max(loaded.profile.levels.worm??0,loaded.profile.levels['death-worm']??0);delete loaded.profile.levels['death-worm'];synced=true;}
       if(Object.hasOwn(loaded.profile.levels,'ice-sorcerer')){loaded.profile.levels['ice-sorceress']=Math.max(loaded.profile.levels['ice-sorceress']??0,loaded.profile.levels['ice-sorcerer']??0);delete loaded.profile.levels['ice-sorcerer'];synced=true;}
@@ -681,7 +673,7 @@ async function init(){
         }
       }
     }
-    localizeCatalogData(loaded.catalog,getLang());if(loaded.activePreset && !builtins.some(p=>p.id===loaded.activePreset) && !loaded.customPresets?.some(p=>p.id===loaded.activePreset)){loaded.activePreset=loaded.customPresets?.[0]?.id ?? null;synced=true;}if(synced)localStorage.setItem(KEY,JSON.stringify(loaded));state=validateState(loaded,builtins);if(!state.catalog)throw new Error('Missing catalog');catalog=state.catalog;units=catalog.units;}catch{corrupt=raw;storageError=ui().toastCorruptLoaded;}}
+    localizeCatalogData(loaded.catalog,getLang());if(loaded.activePreset && !builtins.some(p=>p.id===loaded.activePreset) && !loaded.customPresets?.some(p=>p.id===loaded.activePreset)){loaded.activePreset=loaded.customPresets?.[0]?.id ?? null;synced=true;}state=validateState(loaded,builtins);if(!state.catalog)throw new Error('Missing catalog');if(synced)localStorage.setItem(KEY,JSON.stringify(loaded));catalog=state.catalog;units=catalog.units;}catch{corrupt=raw;storageError=ui().toastCorruptLoaded;}}
     else demo=true;
   }catch{storageError=ui().toastStorageBlocked;}
   const hash=location.hash.slice(1);if(['dashboard','presets','equipment','history','sources','data','admin'].includes(hash))page=hash;
