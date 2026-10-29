@@ -182,3 +182,58 @@ test('catalog localization switches between English and Ukrainian defaults while
   assert.match(c.units.find(u=>u.id==='thor').notes,/Leader \(Lightning\)/);
 });
 
+
+
+test('tower promotions validate, block mismatched goals and preserve base identity through backups',()=>{
+  const expected={
+    'lightning-tower':['thunder-tower','thunder-tower-ii'],
+    worm:['death-worm','death-worm-ii'],
+    'flame-tower':['burning-tower','burning-tower-ii'],
+    'frozen-tower':['frozen-tower-ii'],
+    barracks:['offensive-barracks','defensive-barracks'],tree:['crystal-tree','golden-tree']
+  };
+  for(const [id,ids] of Object.entries(expected)) {
+    const u=catalog.units.find(u=>u.id===id);
+    assert.equal(supportsPromotion(u),true);assert.deepEqual(u.promotions.map(p=>p.id),ids);
+    for(const promotion of ids)validateProfile({name:'Tower',wave:1000,levels:{[id]:Math.min(100,u.maxLevel??100)},promotions:{[id]:promotion}},catalog);
+  }
+  for(const id of ['cannon','turret','mirror','trophy'])assert.equal(supportsPromotion(catalog.units.find(u=>u.id===id)),false);
+  const goal=preset([entry('worm','death-worm-ii')]);
+  const p={name:'Tower',wave:1000,levels:{worm:100},promotions:{worm:'death-worm'}};
+  assert.equal(analyze(goal,p,null,catalog).rows[0].promotionMismatch,true);
+  assert.equal(analyze(goal,p,null,catalog).readiness,null);
+  p.promotions.worm='death-worm-ii';validateProfile(p,catalog);
+  assert.equal(analyze(goal,p,null,catalog).rows[0].current,100);
+  assert.equal(analyze(goal,p,null,catalog).rows[0].promotionMismatch,false);
+  assert.throws(()=>validatePreset(preset([entry('worm','golden-tree')]),catalog));
+  assert.throws(()=>validatePreset(preset([entry('worm','death-worm'),entry('worm','death-worm-ii')]),catalog));
+  const state=initialState(clone(catalog));state.profile=p;state.customPresets=[goal];
+  assert.equal(validateState(JSON.parse(JSON.stringify(state))).profile.promotions.worm,'death-worm-ii');
+});
+
+
+test('v1 migration preserves a named exterior-tower promotion and its level',()=>{
+  const old={schemaVersion:1,updatedAt:null,activePreset:null,profile:{name:'Old towers',wave:1000,levels:{worm:100},promotions:{worm:'Death Worm II'}},customPresets:[],snapshots:[]};
+  const migrated=migrateV1(old,catalog);validateState(migrated);
+  assert.equal(migrated.profile.levels.worm,100);
+  assert.equal(migrated.profile.promotions.worm,'death-worm-ii');
+  assert.equal(old.profile.promotions.worm,'Death Worm II');
+});
+
+
+test('verified endgame caps and crystal upgrade currency apply without capping attack segments',()=>{
+  const heroes=['white-mage','necromancer','military-band-f','military-band-m','priest','smith','orc-band','defender','alchemist','chrono','stone'];
+  const ninetyNine=['mirror','shield-castle','gold-castle','stone-castle-base','fire-castle-base','lightning-castle-base','frozen-castle-base'];
+  for(const id of [...heroes,...ninetyNine,'tree','trophy']) {
+    const u=catalog.units.find(u=>u.id===id),cap=heroes.includes(id)?10000:ninetyNine.includes(id)?99:21;
+    assert.equal(u.maxLevel,cap);
+    if(heroes.includes(id))assert.equal(u.currencyId,'crystals');
+    validateProfile({name:'Caps',wave:20000,levels:{[id]:cap},promotions:{}},catalog);
+    assert.throws(()=>validateProfile({name:'Caps',wave:20000,levels:{[id]:cap+1},promotions:{}},catalog));
+    assert.throws(()=>validatePreset(preset([{...entry(id),mode:'fixed',value:cap+1}]),catalog));
+  }
+  for(const id of ['lightning-castle','cannon-castle','minigun-castle','poison-castle','ballista','frozen-castle','poison-castle-base','archer','thor','castle','town-archers']) {
+    const u=catalog.units.find(u=>u.id===id);assert.equal(u.maxLevel,null);
+    validateProfile({name:'Uncapped',wave:20000,levels:{[id]:10001},promotions:{}},catalog);
+  }
+});

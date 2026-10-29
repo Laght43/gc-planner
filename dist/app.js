@@ -342,11 +342,11 @@ function profileDialog() {
   const s = ui(), p = demo ? clone(state.profile) : clone(profile());
   const a = analyze(active(), p);
   const rowMap = new Map(a.rows.map(r => [r.unitId, r]));
-  const ids=[...new Set([...entriesFor(active()).entries.map(e=>e.unitId),...Object.keys(p.levels)])].filter(id => !isCoreUnit(id));
+  const ids=[...new Set(entriesFor(active()).entries.map(e=>e.unitId))].filter(id => !isCoreUnit(id));
   const list=ids.map(id=>unitById(catalog,id)).filter(u => {
     if (!u) return false;
     const canUpdateLevel = supportsLevel(u) && !isMaxedUnit(u, p.levels[u.id]);
-    return canUpdateLevel || supportsPromotion(u);
+    return !isMaxedUnit(u, p.levels[u.id]) && (canUpdateLevel || supportsPromotion(u));
   }).sort((u1, u2) => {
     const r1 = rowMap.get(u1.id) ?? { mode: 'none', current: p.levels[u1.id] ?? null, status: 'untargeted', priority: 999 };
     const r2 = rowMap.get(u2.id) ?? { mode: 'none', current: p.levels[u2.id] ?? null, status: 'untargeted', priority: 999 };
@@ -414,7 +414,7 @@ async function action(name, button) {
     if(!supportsLevel(u)) return;
     const e=entriesFor(active()).entries.find(e=>e.unitId===id) ?? { unitId: id, name: u?.name ?? id, notes: u?.notes ?? '' };
     if(demo) return startDialog();
-    showDialog(escape(e.name),`<form id="level-form" data-id="${escape(id)}"><label>${s.levelDialogField}${levelCapLabel(u)}<input name="level" type="number" min="${minLevel(u)}" max="${levelLimit(u)}" step="1" value="${state.profile.levels[id]??''}" placeholder="${escape(s.placeholderNoData)}" autofocus></label><p class="muted">${escape(e.notes || u?.notes || '')}</p><p class="form-error" role="alert"></p><div class="dialog-actions"><button class="button primary">${s.btnSave}</button></div></form>`);return;
+    showDialog(escape(e.name),`<form id="level-form" data-id="${escape(id)}"><label>${s.levelDialogField}${levelCapLabel(u)}<input name="level" type="number" min="${minLevel(u)}" max="${levelLimit(u)}" step="1" value="${state.profile.levels[id]??''}" placeholder="${escape(s.placeholderNoData)}" autofocus></label>${promotionControl(id,state.profile.promotions[id],'name="promotion"',s.fieldActualPromotion)}<p class="muted">${escape(e.notes || u?.notes || '')}</p><p class="form-error" role="alert"></p><div class="dialog-actions"><button class="button primary">${s.btnSave}</button></div></form>`);return;
   }
   if(name==='details') {
     const e=entriesFor(active()).entries.find(e=>e.unitId===id);
@@ -492,7 +492,7 @@ document.addEventListener('submit',event=>{
       for(const id of Object.keys(p.levels)){if(!supportsLevel(unitById(catalog,id)))delete p.levels[id];}
       for(const [key,value]of data){if(key.startsWith('level:')){const u=unitById(catalog,key.slice(6));if(supportsLevel(u))p.levels[key.slice(6)]=numberValue(value,{nullable:true,min:minLevel(u),max:levelLimit(u)});}if(key.startsWith('promotion:')){if(value)p.promotions[key.slice(10)]=value;else delete p.promotions[key.slice(10)];}}
       validateProfile(p,catalog);state.profile=p;demo=false;
-    } else if(f.id==='level-form'){const u=unitById(catalog,f.dataset.id);if(supportsLevel(u)){const p=clone(state.profile);p.levels[f.dataset.id]=numberValue(data.get('level'),{nullable:true,min:minLevel(u),max:levelLimit(u)});validateProfile(p,catalog);state.profile=p;}}
+    } else if(f.id==='level-form'){const u=unitById(catalog,f.dataset.id);if(supportsLevel(u)){const p=clone(state.profile);p.levels[f.dataset.id]=numberValue(data.get('level'),{nullable:true,min:minLevel(u),max:levelLimit(u)});if(supportsPromotion(u) && data.get('promotion')!==null){const promotion=data.get('promotion');if(promotion)p.promotions[f.dataset.id]=promotion;else delete p.promotions[f.dataset.id];}validateProfile(p,catalog);state.profile=p;}}
     else if(f.id==='entry-form'){
       const u=unitById(catalog,data.get('unit'));
       if(!u || !u.enabled)throw new Error(s.errSelectEnabledUnit);
@@ -520,7 +520,7 @@ document.addEventListener('change',async event=>{
     if(el.dataset.field==='mode'||el.dataset.field==='unitId'){captureDraft();render();}
     if(el.id==='import-file'){
       const file=el.files[0];if(!file)return;if(file.size>5*1024*1024)throw new Error(s.errFileOver5Mb);
-      let imported=JSON.parse(await file.text());if(imported.schemaVersion===1)imported=migrateV1(imported,defaultCatalog);migrateEquipmentState(imported);validateState(imported,builtins);if(!imported.catalog)throw new Error(s.errMissingV2Catalog);
+      let imported=JSON.parse(await file.text());if(imported.schemaVersion===1)imported=migrateV1(imported,defaultCatalog);migrateEquipmentState(imported);syncCatalog(imported.catalog,defaultCatalog);validateState(imported,builtins);if(!imported.catalog)throw new Error(s.errMissingV2Catalog);
       showDialog(s.restoreDialogTitle,`<p>${s.restoreDialogMeta(escape(imported.profile.name), fmt(imported.profile.wave), imported.snapshots.length, imported.customPresets.length)}</p><p class="muted">${s.restoreDialogHint}</p><div class="dialog-actions"><button class="button secondary" data-action="export">${s.btnSaveCurrentCopy}</button><button class="button primary" id="confirm-import">${s.btnRestore}</button></div>`);
       $('#confirm-import').onclick=()=>{state=clone(imported);localizeCatalogData(state.catalog,getLang());catalog=state.catalog;units=catalog.units;admin.discard();equipmentEditor.discard();corrupt=null;demo=false;draft=null;const saved=persist();$('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);};
       el.value='';
@@ -552,7 +552,7 @@ window.addEventListener('storage',e=>{
   if(e.key!==KEY||!e.newValue)return;
   const s = ui();
   if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||$('#modal').open){toast(s.toastTabChangedHold);return;}
-  try{state=validateState(migrateEquipmentState(JSON.parse(e.newValue)),builtins);localizeCatalogData(state.catalog,getLang());catalog=state.catalog;units=catalog.units;admin.discard();equipmentEditor.discard();render();toast(s.toastTabSynced);}catch{toast(s.toastTabIncompatible);}
+  try{const loaded=migrateEquipmentState(JSON.parse(e.newValue));syncCatalog(loaded.catalog,defaultCatalog);state=validateState(loaded,builtins);localizeCatalogData(state.catalog,getLang());catalog=state.catalog;units=catalog.units;admin.discard();equipmentEditor.discard();render();toast(s.toastTabSynced);}catch{toast(s.toastTabIncompatible);}
 });
 function syncCatalog(target, base) {
   if (!target?.units || !base?.units) return false;
@@ -615,13 +615,28 @@ function syncCatalog(target, base) {
         tu.notes = bu.notes;
         changed = true;
       }
+      // Fill verified caps absent from older catalogs; preserve custom limits.
+      if (['hero', 'tower', 'castle-part', 'castle-base'].includes(bu.kind) && bu.maxLevel !== null &&
+          (tu.maxLevel == null || bu.kind === 'hero' && bu.maxLevel === 10000 && [21, 99].includes(tu.maxLevel))) {
+        tu.maxLevel = bu.maxLevel;
+        tu.notes = tu.notes.replaceAll('10,000+', '10,000').replaceAll('10 000+', '10 000');
+        changed = true;
+      }
+      if (bu.kind === 'hero' && bu.maxLevel === 10000 && bu.currencyId === 'crystals' && [null, 'gold'].includes(tu.currencyId)) {
+        tu.currencyId = 'crystals';
+        changed = true;
+      }
       if (bu.id === 'zeus' && tu.promotions.some(p => p.id === 'quick-charge')) {
         tu.promotions = clone(bu.promotions);
         changed = true;
-      } else if (tu.kind === 'hero' && Array.isArray(bu.promotions)) {
+      } else if (['hero', 'tower'].includes(tu.kind) && Array.isArray(bu.promotions)) {
         for (const bp of bu.promotions) {
-          if (!tu.promotions.some(p => p.id === bp.id)) {
+          const existing = tu.promotions.find(p => p.id === bp.id);
+          if (!existing) {
             tu.promotions.push(clone(bp));
+            changed = true;
+          } else if (bu.id === 'slinger' && bp.id === 'spear-slinger' && existing.name === 'Spear Slinger') {
+            existing.name = bp.name;
             changed = true;
           }
         }

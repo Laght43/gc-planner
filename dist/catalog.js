@@ -7,7 +7,8 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const msg = (en, uk) => getLang() === 'uk' ? uk : en;
 export const unitById = (catalog, id) => catalog.units.find(u => u.id === id);
 export const promotionById = (unit, id) => unit?.promotions.find(p => p.id === id);
-export const supportsPromotion = unit => unit?.kind === 'hero' && unit.promotions.length > 0;
+export const canHavePromotions = unit => ['hero', 'tower'].includes(unit?.kind);
+export const supportsPromotion = unit => canHavePromotions(unit) && unit.promotions.length > 0;
 export const supportsRole = unit => ['hero', 'leader'].includes(unit?.kind);
 export const supportsLevel = unit => !!unit && unit.kind !== 'building' && !(unit.kind === 'treasure' && unit.maxLevel === 1);
 export function validateCatalog(c) {
@@ -36,7 +37,7 @@ export function validateCatalog(c) {
     assert(typeof unit.notes === 'string' && unit.notes.length <= 2000, msg(`Notes for ${unit.name}: up to 2000 characters.`, `Примітка ${unit.name}: до 2000 символів.`));
     assert(typeof unit.icon === 'string' && /^[a-z-]+$/.test(unit.icon) && ['amber','violet','blue','teal','slate'].includes(unit.color), msg(`Invalid appearance for ${unit.name}.`, `Некоректне оформлення ${unit.name}.`));
     assert(Array.isArray(unit.promotions) && unit.promotions.length <= 100, msg(`Invalid promotions list: ${unit.name}.`, `Некоректний список promotions: ${unit.name}.`));
-    assert(unit.kind === 'hero' || unit.promotions.length === 0, msg(`${unit.name}: promotions are only allowed in the "Heroes" category.`, `${unit.name}: promotions дозволені лише категорії «Герої».`));
+    assert(canHavePromotions(unit) || unit.promotions.length === 0, msg(`${unit.name}: promotions are only allowed for heroes and exterior towers.`, `${unit.name}: promotions дозволені лише героям та зовнішнім вежам.`));
     const ids = new Set();
     for (const p of unit.promotions) {
       assert(p && isId(p.id) && !ids.has(p.id) && text(p.name) && typeof p.enabled === 'boolean', msg(`Invalid or duplicate promotion: ${unit.name}.`, `Некоректний або повторний promotion: ${unit.name}.`));
@@ -52,7 +53,7 @@ export function validateEntryReference(entry, catalog) {
   assert(u, msg(`Unit ${entry.name || entry.unitId} is missing from the catalog.`, `Юніт ${entry.name || entry.unitId} відсутній у каталозі.`));
   assert(catalog.roles.some(r => r.id === entry.roleId), msg(`${u.name}: role is missing from the catalog.`, `${u.name}: роль відсутня в каталозі.`));
   assert(catalog.targetModes.some(m => m.id === entry.mode), msg(`${u.name}: target mode is missing from the catalog.`, `${u.name}: тип цілі відсутній у каталозі.`));
-  assert(entry.promotionId === null || u.kind === 'hero' && !!promotionById(u, entry.promotionId), msg(`${u.name}: promotion does not belong to this base hero.`, `${u.name}: promotion не належить цьому базовому герою.`));
+  assert(entry.promotionId === null || supportsPromotion(u) && !!promotionById(u, entry.promotionId), msg(`${u.name}: promotion does not belong to this base unit.`, `${u.name}: promotion не належить цьому базовому юніту.`));
   if (entry.mode === 'fixed') {
     const min = minLevel(u);
     if (min > 1) assert(entry.value >= min, msg(`${u.name}: minimum level is +${min}.`, `${u.name}: мінімальний рівень +${min}.`));
@@ -88,11 +89,11 @@ export function migrateV1(input, defaultCatalog) {
       catalog.units.push(u); remember(msg(`Added from save: ${name}. Check category in the admin panel.`, `Додано зі збереження: ${name}. Перевірте категорію в адмінпанелі.`));
     }
     let promotionId = aliasPromotion;
-    if (!promotionId && promotion && u.kind === 'hero') {
+    if (!promotionId && promotion && canHavePromotions(u)) {
       let p = u.promotions.find(p => p.id === promotion || p.name.toLowerCase() === promotion.toLowerCase());
       if (!p) { p={id:`legacy-${u.promotions.length+1}`,name:promotion,enabled:true};u.promotions.push(p);remember(msg(`${u.name}: preserved custom promotion "${promotion}". Verify name.`, `${u.name}: збережено власний promotion «${promotion}». Перевірте назву.`)); }
       promotionId=p.id;
-    } else if (promotion && u.kind !== 'hero') remember(msg(`${u.name}: legacy promotion field "${promotion}" removed. Original kept in v1 backup.`, `${u.name}: старе поле promotion «${promotion}» прибрано. Оригінал міститься у копії v1.`));
+    } else if (promotion && !canHavePromotions(u)) remember(msg(`${u.name}: legacy promotion field "${promotion}" removed. Original kept in v1 backup.`, `${u.name}: старе поле promotion «${promotion}» прибрано. Оригінал міститься у копії v1.`));
     return [u,promotionId];
   }
   function preset(p) {

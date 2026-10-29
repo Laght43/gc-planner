@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initialState, newProfile, validateProfile, validateState, clone } from '../dist/core.js';
+import { createEquipmentEditor } from '../dist/equipment-ui.js';
 import { EQUIPMENT_STATS, EQUIPMENT_SOURCE, UNIQUE_PROPERTIES, U_PROPERTY_SOURCE, LINE_LIMITS, validateEquipment, allowedStats, supportsEquipment, migrateEquipmentState } from '../dist/equipment.js';
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
 const line = (statId = 'damage-percent', value = 20) => ({ statId, value });
@@ -145,4 +146,30 @@ test('old v2 profiles remain valid; equipment survives full backup and historica
   assert.equal(restored.snapshots[0].profile.equipment.archer.weapon.lines[0].value, 20);
   const changed = clone(catalog); changed.units = changed.units.filter(u => u.id !== 'archer');
   assert.throws(() => validateProfile(state.profile, changed));
+});
+
+
+test('items without types validate and round-trip alongside legacy typed items',()=>{
+  const state=initialState(clone(catalog));
+  state.profile.equipment.archer=gear({rarity:'S',level:50,lines:[line()]},{rarity:'B',level:0,lines:[]});
+  validateProfile(state.profile,catalog);
+  const restored=validateState(JSON.parse(JSON.stringify(state)));
+  assert.deepEqual(restored.profile.equipment,state.profile.equipment);
+  assert.equal(Object.hasOwn(restored.profile.equipment.archer.weapon,'type'),false);
+  validate(gear({...item(),type:null}));
+});
+
+test('editing legacy typed equipment keeps metadata without type controls or false unsaved changes',()=>{
+  const previousDocument=globalThis.document, previousFormData=globalThis.FormData;
+  const p=newProfile();p.equipment.archer=gear({...item('S',[],'bow'),level:50},{...item('B',[],'jewelry'),level:0});
+  const fields=new Map([['weapon:rarity','S'],['weapon:level','50'],['accessory:rarity','B'],['accessory:level','0']]);
+  globalThis.document={querySelector:()=>({})};globalThis.FormData=class{get(k){return fields.get(k)??null;}};
+  try {
+    const editor=createEquipmentEditor({getCatalog:()=>catalog,getProfile:()=>p,getActiveIds:()=>['archer'],escape:String,onSave:(id,loadout)=>{validateEquipment({[id]:loadout},catalog);p.equipment[id]=loadout;}});
+    const html=editor.render();assert.doesNotMatch(html,/name="(?:weapon|accessory):type"/);
+    assert.equal(editor.hasChanges(),false);
+    fields.set('weapon:level','75');assert.equal(editor.save(),true);
+    assert.equal(p.equipment.archer.weapon.type,'bow');assert.equal(p.equipment.archer.accessory.type,'jewelry');
+    assert.equal(p.equipment.archer.weapon.level,75);assert.equal(editor.hasChanges(),false);
+  } finally {if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;globalThis.FormData=previousFormData;}
 });

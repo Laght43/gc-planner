@@ -1,12 +1,12 @@
 import { getLang } from './i18n.js';
 import { createOrbEditor } from './orbs-ui.js';
-import { RARITIES, WEAPON_TYPES, ACCESSORY_TYPES, LINE_LIMITS, MAX_IMPORTED_LINES, MAX_EQUIPMENT_LEVEL, EQUIPMENT_SOURCE, UNIQUE_PROPERTIES, equipmentStat, equipmentLabel, equipmentUnit,
+import { RARITIES, LINE_LIMITS, MAX_IMPORTED_LINES, MAX_EQUIPMENT_LEVEL, EQUIPMENT_SOURCE, UNIQUE_PROPERTIES, equipmentStat, equipmentLabel, equipmentUnit,
   supportsEquipment, needsEquipmentUnlock, emptyEquipment, allowedStats, validateEquipment } from './equipment.js';
 
 const STRINGS = {
   en: {
     title: 'Equipment', sub: 'Record weapons, accessories, orbs and their bonuses for each unit.', unit: 'Unit',
-    weapon: 'Weapon', accessory: 'Accessory', type: 'Type', rarity: 'Rarity', level: 'Item level', unknownLevel: 'Not recorded', stat: 'Bonus', value: 'Value',
+    weapon: 'Weapon', accessory: 'Accessory', rarity: 'Rarity', level: 'Item level', unknownLevel: 'Not recorded', stat: 'Bonus', value: 'Value',
     addItem: 'Equip item', removeItem: 'Remove item', addLine: '+ Add bonus', removeLine: 'Remove bonus', empty: 'Nothing equipped',
     save: 'Save equipment', cancel: 'Discard changes', choose: 'Select bonus…', saved: 'Equipment saved.',
     leave: 'Discard unsaved equipment changes?', unlock: 'I have unlocked item slots for this unit in the game',
@@ -18,16 +18,14 @@ const STRINGS = {
     unique: 'Unique property', chooseUnique: 'Select unique property…', fixedEffect: 'Fixed effect — no numeric value', maximum: 'Maximum',
     removeUnique: 'Remove unique property', legacy: 'Archived lines from the previous U format (not equipped bonuses)',
     uniqueOnlyU: 'Unique properties require U rarity. Remove the property before saving a lower rarity.',
-    compatibility: 'The wiki lists sword, bow, staff and hammer and one universal jewelry slot. Unit-specific weapon compatibility is not fully documented here: select the type shown in your game.',
     partial: 'You can save a partially recorded item and finish its bonus lines later.', lines: 'Bonus lines',
     normal: 'Normal', legendary: 'Legendary', epic: 'Epic', chain: 'Applies to units using chain attacks.',
     multishot: 'Archer heroes only; does not apply to every archer ability.',
-    sword: 'Sword', bow: 'Bow', staff: 'Staff', hammer: 'Hammer', ring: 'Ring', earring: 'Earring', necklace: 'Necklace', bracelet: 'Bracelet', chooseType: 'Select type…',
     active: 'In active build', other: 'Other units', noUnits: 'No equipment units in the catalog.'
   },
   uk: {
     title: 'Спорядження', sub: 'Зброя, аксесуар, орб та їхні бонуси для кожного юніта.', unit: 'Юніт',
-    weapon: 'Зброя', accessory: 'Аксесуар', type: 'Тип', rarity: 'Рідкість', level: 'Рівень предмета', unknownLevel: 'Не вказано', stat: 'Бонус', value: 'Значення',
+    weapon: 'Зброя', accessory: 'Аксесуар', rarity: 'Рідкість', level: 'Рівень предмета', unknownLevel: 'Не вказано', stat: 'Бонус', value: 'Значення',
     addItem: 'Додати предмет', removeItem: 'Прибрати предмет', addLine: '+ Додати бонус', removeLine: 'Видалити бонус', empty: 'Нічого не споряджено',
     save: 'Зберегти спорядження', cancel: 'Скасувати зміни', choose: 'Оберіть бонус…', saved: 'Спорядження збережено.',
     leave: 'Скасувати незбережені зміни спорядження?', unlock: 'Я відкрив слоти предметів для цього юніта у грі',
@@ -39,11 +37,9 @@ const STRINGS = {
     unique: 'Унікальна властивість', chooseUnique: 'Оберіть унікальну властивість…', fixedEffect: 'Фіксований ефект — без числового значення', maximum: 'Максимум',
     removeUnique: 'Прибрати унікальну властивість', legacy: 'Архівні рядки попереднього формату U (не є активними бонусами)',
     uniqueOnlyU: 'Унікальні властивості доступні лише для U. Перед збереженням нижчої рідкості приберіть властивість.',
-    compatibility: 'Вікі описує меч, лук, посох, молот та один універсальний слот прикраси. Сумісність типів зброї з кожним юнітом тут документована не повністю: оберіть тип із вашої гри.',
     partial: 'Можна зберегти частково записаний предмет і доповнити рядки пізніше.', lines: 'Рядки бонусів',
     normal: 'Звичайні', legendary: 'Легендарні', epic: 'Епічні', chain: 'Для юнітів із ланцюговими атаками.',
     multishot: 'Лише для героїв-лучників; діє не на всі їхні вміння.',
-    sword: 'Меч', bow: 'Лук', staff: 'Посох', hammer: 'Молот', ring: 'Каблучка', earring: 'Сережка', necklace: 'Намисто', bracelet: 'Браслет', chooseType: 'Оберіть тип…',
     active: 'В активному білді', other: 'Інші юніти', noUnits: 'У каталозі немає юнітів зі спорядженням.'
   }
 };
@@ -57,7 +53,6 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
     selected = id;
     draft = structuredClone(getProfile().equipment?.[id] ?? emptyEquipment());
     for (const slot of ['weapon', 'accessory']) if (draft[slot] && draft[slot].level === undefined) draft[slot].level = null;
-    if (draft.accessory?.type === 'jewelry') draft.accessory.type = null;
     orbEditor.load(id);
     original = JSON.stringify(draft); error = '';
   }
@@ -70,7 +65,6 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
     for (const slot of ['weapon', 'accessory']) {
       const item = draft[slot];
       if (!item) continue;
-      item.type = data.get(`${slot}:type`) || null;
       item.rarity = data.get(`${slot}:rarity`);
       const level = data.get(`${slot}:level`);
       item.level = level === null || !String(level).trim() ? null : Number(level);
@@ -112,7 +106,7 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
     const stats = allowedStats(item.rarity, unit);
     const limit = item.rarity === 'U' ? 3 : LINE_LIMITS[item.rarity];
     return `<section class="panel equipment-slot"><div class="section-heading"><h2>${s[slot]}</h2><button class="text-button" type="button" data-action="equipment-remove-item" data-slot="${slot}">${s.removeItem}</button></div>
-      <div class="form-grid"><label>${s.type}<select name="${slot}:type">${slot === 'accessory' ? option('', s.chooseType, item.type ?? '') : ''}${(slot === 'weapon' ? WEAPON_TYPES : ACCESSORY_TYPES).map(type => option(type, s[type], item.type)).join('')}</select></label>
+      <div class="form-grid">
       <label>${s.rarity}<select name="${slot}:rarity" data-equipment-refresh>${RARITIES.map(r => option(r, r, item.rarity)).join('')}</select></label>
       <label>${s.level} (0–${MAX_EQUIPMENT_LEVEL})<input name="${slot}:level" type="number" min="0" max="${MAX_EQUIPMENT_LEVEL}" step="1" value="${item.level ?? ''}" placeholder="${s.unknownLevel}"></label></div>
       ${item.rarity === 'U' ? `<p class="notice amber-note">${s.uNote}</p>` : ''}
@@ -144,7 +138,7 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
         <div class="equipment-grid">${slotPanel('weapon')}${slotPanel('accessory')}</div>
         ${orbEditor.render()}
         <p class="form-error" role="alert">${esc(error)}</p><div class="dialog-actions"><button class="button secondary" type="button" data-action="equipment-discard">${s.cancel}</button><button class="button primary" type="submit">${s.save}</button></div>
-      </form><section class="panel equipment-notes"><p>${s.note}</p><p class="muted">${s.rules}</p><p class="muted">${s.partial} ${s.compatibility}</p><a href="${EQUIPMENT_SOURCE}" target="_blank" rel="noopener noreferrer">${s.source} ↗</a></section>`;
+      </form><section class="panel equipment-notes"><p>${s.note}</p><p class="muted">${s.rules}</p><p class="muted">${s.partial}</p><a href="${EQUIPMENT_SOURCE}" target="_blank" rel="noopener noreferrer">${s.source} ↗</a></section>`;
   }
   function action(name, button) {
     if (!name.startsWith('equipment-')) return false;
@@ -154,7 +148,7 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
     if (!['weapon', 'accessory'].includes(slot)) return false;
     if (name === 'equipment-add-item') {
       if (needsEquipmentUnlock(getUnit()) && !draft.unlocked) throw new Error(equipmentText().unlockFirst);
-      draft[slot] = { type: slot === 'weapon' ? 'sword' : null, rarity: 'B', level: null, lines: [] };
+      draft[slot] = { rarity: 'B', level: null, lines: [] };
     }
     if (name === 'equipment-remove-item') draft[slot] = null;
     if (name === 'equipment-add-line' && draft[slot] && draft[slot].lines.length < (draft[slot].rarity === 'U' ? 3 : LINE_LIMITS[draft[slot].rarity])) draft[slot].lines.push({ statId: '', value: null });

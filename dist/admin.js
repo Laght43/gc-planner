@@ -1,4 +1,4 @@
-import { validateCatalog, supportsPromotion } from './catalog.js';
+import { validateCatalog, canHavePromotions, supportsPromotion } from './catalog.js';
 import { ui, localizeCatalogData, getLang } from './i18n.js';
 
 // A separate catalog editor. Saving is transactional: consumer refs are checked by onSave.
@@ -38,7 +38,7 @@ export function createAdmin({ getCatalog, onSave, escape: esc, icon, download, t
   }
   function promotionsPage() {
     const a = ui().admin;
-    const heroes=draft.units.filter(u=>u.kind==='hero');
+    const heroes=draft.units.filter(canHavePromotions);
     if(!heroes.some(u=>u.id===heroId))heroId=heroes[0]?.id ?? '';
     const unit=draft.units.find(u=>u.id===heroId),index=draft.units.indexOf(unit);
     return `<div class="admin-toolbar"><label>${a.labelBaseHero}<select id="admin-hero">${heroes.map(u=>`<option value="${u.id}" ${u.id===heroId?'selected':''}>${esc(u.name)}</option>`).join('')}</select></label>${unit?`<button type="button" class="button secondary" data-admin-action="add-promotion">${icon('plus')} ${a.btnAddPromotion}</button>`:''}</div><p class="muted">${a.promotionsHint}</p>

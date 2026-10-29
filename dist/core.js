@@ -1,4 +1,4 @@
-import { validateCatalog, validateEntryReference, validateDeck, unitById, promotionById, supportsLevel, minLevel, levelLimit } from './catalog.js';
+import { validateCatalog, validateEntryReference, validateDeck, unitById, promotionById, supportsPromotion, supportsLevel, minLevel, levelLimit } from './catalog.js';
 import { getLang, ui } from './i18n.js';
 import { validateEquipment } from './equipment.js';
 import { validateOrbState } from './orbs.js';
@@ -152,7 +152,7 @@ export function validateProfile(profile, catalog = null) {
   }
   for (const [id, promotion] of Object.entries(profile.promotions)) {
     if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || typeof promotion !== 'string' || promotion.length > 100) throw new Error(msg('Invalid promotion.', 'Некоректний promotion.'));
-    if(catalog && (unitById(catalog,id)?.kind !== 'hero' || !promotionById(unitById(catalog,id),promotion))) throw new Error(msg(`Promotion ${promotion} does not belong to hero ${id}.`, `Promotion ${promotion} не належить герою ${id}.`));
+    if(catalog && (!supportsPromotion(unitById(catalog,id)) || !promotionById(unitById(catalog,id),promotion))) throw new Error(msg(`Promotion ${promotion} does not belong to unit ${id}.`, `Promotion ${promotion} не належить юніту ${id}.`));
   }
   validateEquipment(profile.equipment, catalog);
   validateOrbState(profile, catalog);

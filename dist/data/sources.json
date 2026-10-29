@@ -1,5 +1,27 @@
 [
   {
+    "id": "level-caps-2026",
+    "title": "Verified unit level caps and Old Statue crystal upgrades",
+    "author": "Grow Castle Wiki contributors; r/GrowCastle community",
+    "url": "https://grow-castle.fandom.com/wiki/Heroes",
+    "published": "Undated",
+    "reviewed": "2026-10-27",
+    "kind": "Wiki and community cross-check",
+    "summary": "Eleven capped support heroes reach level 10,000 with Old Statue. Mirror and selected castle defenses cap at 99; Tree and Trophy cap at 21. Full references are in docs/LEVEL_CAPS.md.",
+    "limitations": "The cap is the final attainable maximum; Old Statue unlock state and early gold versus later crystal upgrade stages are not modeled. Offensive castle parts and Poison Castle Base do not receive a level-99 cap. Historical snapshots retain their own catalogs."
+  },
+  {
+    "id": "tower-promotions-2026",
+    "title": "Exterior tower promotions — Wiki and current reference sheet",
+    "author": "Grow Castle Wiki contributors; LakuJK & Kampfpumpernickel",
+    "url": "https://grow-castle.fandom.com/wiki/Turrets",
+    "published": "Undated",
+    "reviewed": "2026-10-22",
+    "kind": "Community reference",
+    "summary": "Promotion branches for Worm, Lightning Tower, Flame Tower, Frozen Tower, Barracks and Tree. See docs/TOWER_PROMOTIONS.md for the full source list.",
+    "limitations": "The wiki omits some later stages and is cross-checked with the version 1.50.14 reference sheet. Patch notes announce new Thorn Worm promotions but verified branch names are not yet available; none are invented."
+  },
+  {
     "id": "orb-tooltips-2026",
     "title": "Orbs: in-game tooltips in video guides",
     "author": "Grow Castle guide creators",

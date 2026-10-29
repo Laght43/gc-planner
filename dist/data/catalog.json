@@ -326,8 +326,8 @@
       "icon": "spark",
       "color": "blue",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "white-wizard",
@@ -350,7 +350,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (up to 10,000+ with Old Statue). Reduces ability cooldowns."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue). Reduces ability cooldowns."
     },
     {
       "id": "assassin",
@@ -448,8 +448,8 @@
       "icon": "clock",
       "color": "teal",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "passive-chrono",
@@ -467,7 +467,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (up to 10,000+ with Old Statue). Increases Game Speed."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue). Increases Game Speed."
     },
     {
       "id": "lightning-castle",
@@ -488,7 +488,7 @@
       "icon": "shield",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 99,
       "currencyId": "crystals",
       "promotions": [],
       "notes": "Defensive castle segment (base in-game max level: 99). Upgraded with crystals."
@@ -502,7 +502,18 @@
       "enabled": true,
       "maxLevel": null,
       "currencyId": "gold",
-      "promotions": [],
+      "promotions": [
+        {
+          "id": "thunder-tower",
+          "name": "Thunder Tower",
+          "enabled": true
+        },
+        {
+          "id": "thunder-tower-ii",
+          "name": "Thunder Tower II",
+          "enabled": true
+        }
+      ],
       "notes": "Defensive tower (Lightning). In-game promotions: Thunder Tower → Thunder Tower II."
     },
     {
@@ -512,7 +523,7 @@
       "icon": "copy",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 99,
       "currencyId": "gold",
       "promotions": [],
       "notes": "Defensive tower (base in-game max level: 99): duplicates an adjacent offensive tower."
@@ -526,7 +537,13 @@
       "enabled": true,
       "maxLevel": null,
       "currencyId": "gold",
-      "promotions": [],
+      "promotions": [
+        {
+          "id": "frozen-tower-ii",
+          "name": "Frozen Tower II",
+          "enabled": true
+        }
+      ],
       "notes": "Defensive tower (Cold, in-game promotion: Frozen Tower II): slows enemies."
     },
     {
@@ -836,8 +853,8 @@
       "icon": "spark",
       "color": "violet",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "evil-necromancer",
@@ -860,7 +877,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (up to 10,000+ with Old Statue). Heavily reduces monster defense."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue). Heavily reduces monster defense."
     },
     {
       "id": "military-band-f",
@@ -869,8 +886,8 @@
       "icon": "heart",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "military-band-f-ii",
@@ -878,7 +895,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (up to 10,000+ with Old Statue). Increases EXP gained."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue). Increases EXP gained."
     },
     {
       "id": "military-band-m",
@@ -887,8 +904,8 @@
       "icon": "spark",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "military-band-m-ii",
@@ -896,7 +913,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (up to 10,000+ with Old Statue). Increases Gold gained."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue). Increases Gold gained."
     },
     {
       "id": "priest",
@@ -905,8 +922,8 @@
       "icon": "spark",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "cleric",
@@ -919,7 +936,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (up to 10,000+ with Old Statue). Buffs Hero damage and Town Archers attack speed."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue). Buffs Hero damage and Town Archers attack speed."
     },
     {
       "id": "slinger",
@@ -933,7 +950,7 @@
       "promotions": [
         {
           "id": "spear-slinger",
-          "name": "Spear Slinger",
+          "name": "Physical Slinger",
           "enabled": true
         },
         {
@@ -956,8 +973,8 @@
       "icon": "hammer",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "smith-ii",
@@ -970,7 +987,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (up to 10,000+ with Old Statue). Instantly repairs Castle HP (and MP on Stos path)."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue). Instantly repairs Castle HP (and MP on Stos path)."
     },
     {
       "id": "voodoo",
@@ -1401,8 +1418,8 @@
       "icon": "shield",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "orc-band-ii",
@@ -1415,7 +1432,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (unlocked on Orc colony map). Increases monster count per wave."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue; unlocked on Orc colony map). Increases monster count per wave."
     },
     {
       "id": "defender",
@@ -1424,8 +1441,8 @@
       "icon": "shield",
       "color": "blue",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "blue-defender",
@@ -1448,7 +1465,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 99 (up to 10,000+ with Old Statue). Increases Castle defense or Tower damage."
+      "notes": "Base level cap: 99 (up to 10,000 with Old Statue). Increases Castle defense or Tower damage."
     },
     {
       "id": "goblin",
@@ -1480,8 +1497,8 @@
       "icon": "spark",
       "color": "teal",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "frog-prince",
@@ -1494,7 +1511,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (up to 10,000+ with Old Statue). Turns monsters into frogs that grant bonus gold."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue). Turns monsters into frogs that grant bonus gold."
     },
     {
       "id": "rogue",
@@ -1526,8 +1543,8 @@
       "icon": "castle",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
-      "currencyId": "gold",
+      "maxLevel": 10000,
+      "currencyId": "crystals",
       "promotions": [
         {
           "id": "stone-left",
@@ -1540,7 +1557,7 @@
           "enabled": true
         }
       ],
-      "notes": "Base level cap: 21 (up to 10,000+ with Old Statue). Grants +1 or +2 extra Tower slots and boosts tower attack speed."
+      "notes": "Base level cap: 21 (up to 10,000 with Old Statue). Grants +1 or +2 extra Tower slots and boosts tower attack speed."
     },
     {
       "id": "poseidon",
@@ -1701,7 +1718,7 @@
       "icon": "castle",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 99,
       "currencyId": "crystals",
       "promotions": [],
       "notes": "Upper castle segment (base max level: 99): increases gold bonus for heroes placed on this floor."
@@ -1713,7 +1730,7 @@
       "icon": "shield",
       "color": "slate",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 99,
       "currencyId": "crystals",
       "promotions": [],
       "notes": "Castle Base (base max level: 99): increases Physical damage."
@@ -1725,7 +1742,7 @@
       "icon": "spark",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 99,
       "currencyId": "crystals",
       "promotions": [],
       "notes": "Castle Base (base max level: 99): increases Fire damage."
@@ -1749,7 +1766,7 @@
       "icon": "bolt",
       "color": "violet",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 99,
       "currencyId": "crystals",
       "promotions": [],
       "notes": "Castle Base (base max level: 99): increases Lightning damage."
@@ -1761,7 +1778,7 @@
       "icon": "spark",
       "color": "blue",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 99,
       "currencyId": "crystals",
       "promotions": [],
       "notes": "Castle Base (base max level: 99): increases Cold damage."
@@ -1775,7 +1792,18 @@
       "enabled": true,
       "maxLevel": null,
       "currencyId": "gold",
-      "promotions": [],
+      "promotions": [
+        {
+          "id": "death-worm",
+          "name": "Death Worm",
+          "enabled": true
+        },
+        {
+          "id": "death-worm-ii",
+          "name": "Death Worm II",
+          "enabled": true
+        }
+      ],
       "notes": "Defensive tower: recovers MP on hit (promotes to Death Worm → Death Worm II)."
     },
     {
@@ -1799,7 +1827,18 @@
       "enabled": true,
       "maxLevel": null,
       "currencyId": "gold",
-      "promotions": [],
+      "promotions": [
+        {
+          "id": "burning-tower",
+          "name": "Burning Tower",
+          "enabled": true
+        },
+        {
+          "id": "burning-tower-ii",
+          "name": "Burning Tower II",
+          "enabled": true
+        }
+      ],
       "notes": "Defensive tower (Fire, in-game promotions: Burning Tower → Burning Tower II)."
     },
     {
@@ -1835,7 +1874,18 @@
       "enabled": true,
       "maxLevel": null,
       "currencyId": "gold",
-      "promotions": [],
+      "promotions": [
+        {
+          "id": "offensive-barracks",
+          "name": "Offensive Barracks",
+          "enabled": true
+        },
+        {
+          "id": "defensive-barracks",
+          "name": "Defensive Barracks",
+          "enabled": true
+        }
+      ],
       "notes": "Defensive tower (Physical, in-game promotions: Offensive Barracks / Defensive Barracks): summons militia."
     },
     {
@@ -1845,9 +1895,20 @@
       "icon": "up",
       "color": "teal",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 21,
       "currencyId": "gold",
-      "promotions": [],
+      "promotions": [
+        {
+          "id": "crystal-tree",
+          "name": "Crystal Tree",
+          "enabled": true
+        },
+        {
+          "id": "golden-tree",
+          "name": "Golden Tree",
+          "enabled": true
+        }
+      ],
       "notes": "Defensive tower (base max level: 21; Crystal Tree / Golden Tree paths): bonus EXP and generates gold or crystals."
     },
     {
@@ -1857,7 +1918,7 @@
       "icon": "up",
       "color": "amber",
       "enabled": true,
-      "maxLevel": null,
+      "maxLevel": 21,
       "currencyId": "gold",
       "promotions": [],
       "notes": "Defensive tower (base max level: 21): increases bonus gold gained (+35%)."

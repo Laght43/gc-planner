@@ -146,8 +146,8 @@ export function validateEquipment(equipment, catalog = null) {
     for (const slot of ['weapon', 'accessory']) {
       const item = loadout[slot];
       if (item === null) continue;
-      // Accept the former generic type in old backups; never infer a specific accessory.
-      if (!record(item) || !RARITIES.includes(item.rarity) || !(slot === 'weapon' ? WEAPON_TYPES.includes(item.type) : ACCESSORY_TYPES.includes(item.type) || item.type === null || item.type === 'jewelry') ||
+      // Type is optional legacy metadata; the editor records items by slot only.
+      if (!record(item) || !RARITIES.includes(item.rarity) || !(item.type == null || (slot === 'weapon' ? WEAPON_TYPES.includes(item.type) : ACCESSORY_TYPES.includes(item.type) || item.type === 'jewelry')) ||
           !Array.isArray(item.lines) || item.lines.length > (LINE_LIMITS[item.rarity] ?? MAX_IMPORTED_LINES)) fail();
       // Missing/null means the level has not been recorded in this partial item.
       if (item.level != null && (!Number.isInteger(item.level) || item.level < 0 || item.level > MAX_EQUIPMENT_LEVEL)) fail();
