@@ -10,7 +10,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
   const element=()=>({innerHTML:'',open:false,textContent:'',classList:{add(){},remove(){},toggle(){}},showModal(){this.open=true;},close(){this.open=false;}});
   const nodes=Object.fromEntries(['#app','#page-content','#modal','#toast','.skip'].map(k=>[k,element()]));
   globalThis.document={documentElement:{lang:'en'},title:'',querySelector:s=>s==='#admin-form'?{reportValidity:()=>true}:nodes[s]??null,querySelectorAll:()=>[],addEventListener:(type,f)=>(handlers[type]??=[]).push(f)};
-  globalThis.window={addEventListener:(type,f)=>windowHandlers[type]=f,scrollTo(){}};
+  globalThis.window={addEventListener:(type,f)=>windowHandlers[type]=f,scrollTo(){},navigator:{locks:{request:async(_name,_options,callback)=>callback()}}};
   globalThis.location={hash:''};globalThis.confirm=()=>true;
   globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
   globalThis.fetch=async url=>({ok:true,json:async()=>JSON.parse(await readFile(new URL(`../dist/${url.replace('./','')}`,import.meta.url),'utf8'))});
@@ -25,6 +25,9 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.match(nodes['#page-content'].innerHTML,/Your castle\. Your next step\./);
     assert.match(nodes['#app'].innerHTML,/data-lang="en"[^>]*class="selected"/);
     assert.match(nodes['#app'].innerHTML,/#admin/);
+    const navigation=nodes['#app'].innerHTML.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
+    assert.match(navigation,/href="#data"/);
+    assert.equal((nodes['#app'].innerHTML.match(/href="#data"/g)??[]).length,1);
     assert.match(nodes['#page-content'].innerHTML,/CASTLE LEVEL/);assert.match(nodes['#page-content'].innerHTML,/TOWN ARCHERS/);
     assert.doesNotMatch(nodes['#page-content'].innerHTML,/id="dh-select"/);
 
@@ -61,7 +64,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     const addUnit=async unitId=>{
       await click({action:'add-entry'});
       globalThis.FormData=class{get(k){return k==='unit'?unitId:null;}};
-      for(const f of handlers.submit??[])f({target:{id:'entry-form',querySelector:()=>null},preventDefault(){}});
+      for(const f of handlers.submit??[])await f({target:{id:'entry-form',querySelector:()=>null},preventDefault(){}});
       globalThis.FormData=realFormData;
       await tick();
     };
@@ -103,7 +106,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.match(form,/name="level:power-glove"/);
     assert.doesNotMatch(form,/<input[^>]*name="promotion:/);
     globalThis.FormData=class{get(k){return k==='name'?'My Profile':k==='wave'?'1000':null;}*[Symbol.iterator](){yield['level:dorothy','350'];yield['promotion:dorothy','poison-dorothy'];yield['level:power-glove','10'];yield['level:worm','100'];yield['promotion:worm','death-worm-ii'];yield['level:white-mage','9999'];yield['promotion:white-mage','pure-wizard'];yield['level:necromancer','10000'];yield['level:mirror','99'];yield['level:shield-castle','99'];yield['level:fire-castle-base','99'];yield['level:tree','21'];yield['level:lightning-castle','10000'];yield['level:poison-castle-base','10000'];}};
-    for(const f of handlers.submit??[])f({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});
     globalThis.FormData=realFormData;
     await tick();
     await click({action:'profile'});
@@ -121,7 +124,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     await click({action:'level',id:'white-mage'});
     assert.match(nodes['#modal'].innerHTML,/name="promotion"/);
     globalThis.FormData=class{get(k){return k==='level'?'10000':k==='promotion'?'pure-wizard':null;}};
-    for(const f of handlers.submit??[])f({target:{id:'level-form',dataset:{id:'white-mage'},querySelector:()=>null},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'level-form',dataset:{id:'white-mage'},querySelector:()=>null},preventDefault(){}});
     globalThis.FormData=realFormData;
     await click({action:'profile'});
     assert.doesNotMatch(nodes['#modal'].innerHTML,/name="(?:level|promotion):white-mage"/);
@@ -163,7 +166,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.match(nodes['#page-content'].innerHTML,/<h1>Спорядження<\/h1>/);
     assert.match(nodes['#page-content'].innerHTML,/value="7.5"/);
     await click({lang:'en'});
-    for(const f of handlers.submit??[])f({target:{id:'equipment-form'},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
     let gearSave=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(Object.hasOwn(gearSave.profile.equipment.archer.weapon,'type'),false);
@@ -174,7 +177,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.equal(gearSave.profile.equipment.archer.accessory.lines[0].value,100);
     // An invalid downgrade must not replace the saved equipment or drop lines.
     equipmentFields.set('weapon:rarity','B');
-    for(const f of handlers.submit??[])f({target:{id:'equipment-form'},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
     assert.match(nodes['#page-content'].innerHTML,/Invalid equipment/);
     gearSave=JSON.parse(storage.get('gc-planner:v1'));
@@ -192,7 +195,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     for(const f of handlers.change??[])await f({target:{hasAttribute:key=>key==='data-equipment-refresh'}});
     assert.match(nodes['#page-content'].innerHTML,/Fixed effect/);
     assert.doesNotMatch(nodes['#page-content'].innerHTML,/name="weapon:unique-value"/);
-    for(const f of handlers.submit??[])f({target:{id:'equipment-form'},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
     gearSave=JSON.parse(storage.get('gc-planner:v1'));
     assert.deepEqual(gearSave.profile.equipment.archer.weapon.unique,{statId:'u-thor-targets-air',value:true});
@@ -200,7 +203,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     for(const f of handlers.change??[])await f({target:{hasAttribute:key=>key==='data-equipment-refresh'}});
     assert.match(nodes['#page-content'].innerHTML,/name="weapon:unique-value" type="number" min="0.000001" max="1"/);
     equipmentFields.set('weapon:unique-value','1.01');
-    for(const f of handlers.submit??[])f({target:{id:'equipment-form'},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
     assert.match(nodes['#page-content'].innerHTML,/Invalid equipment/);
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.equipment.archer.weapon.unique.value,true);
@@ -209,14 +212,14 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.match(nodes['#page-content'].innerHTML,/Унікальна властивість/);
     assert.match(nodes['#page-content'].innerHTML,/value="0.7"/);
     await click({lang:'en'});
-    for(const f of handlers.submit??[])f({target:{id:'equipment-form'},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.equipment.archer.weapon.unique.value,0.7);
     delete nodes['#equipment-form'];globalThis.FormData=realFormData;
     // Orbs use the same save flow, with level gating and unique ownership.
     assert.match(nodes['#page-content'].innerHTML,/name="orb:id"[^>]*disabled/);
     globalThis.FormData=class{get(k){return k==='name'?'My Profile':k==='wave'?'1000':null;}*[Symbol.iterator](){yield['level:archer','10000'];yield['level:thor','10000'];}};
-    for(const f of handlers.submit??[])f({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});
     globalThis.FormData=realFormData;
     await route('dashboard');await route('equipment');
     for(const f of handlers.change??[])await f({target:{id:'equipment-unit',value:'archer'}});
@@ -226,15 +229,15 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     for(const f of handlers.change??[])await f({target:{hasAttribute:key=>key==='data-equipment-refresh'}});
     assert.match(nodes['#page-content'].innerHTML,/name="orb:value:damage"[^>]*min="10" max="20"/);
     equipmentFields.set('orb:value:damage','20.1');
-    for(const f of handlers.submit??[])f({target:{id:'equipment-form'},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.orbs,undefined);
     equipmentFields.set('orb:value:damage','15.5');
-    for(const f of handlers.submit??[])f({target:{id:'equipment-form'},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.orbs.inventory.power.values.damage,15.5);
     delete nodes['#equipment-form'];globalThis.FormData=realFormData;
     let levelError='';
     globalThis.FormData=class{get(k){return k==='level'?'9999':null;}};
-    for(const f of handlers.submit??[])f({target:{id:'level-form',dataset:{id:'archer'},querySelector:()=>({set textContent(v){levelError=v;}})},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'level-form',dataset:{id:'archer'},querySelector:()=>({set textContent(v){levelError=v;}})},preventDefault(){}});
     globalThis.FormData=realFormData;
     assert.match(levelError,/10,000/);
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.levels.archer,10000);
@@ -242,7 +245,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.match(nodes['#page-content'].innerHTML,/<option value="power"[^>]*disabled[^>]*>[^<]*Equipped by: Archer/);
     await route('dashboard');
     assert.match(nodes['#page-content'].innerHTML,/data-action="open-equipment" data-id="archer"/);
-    for(const page of ['history','sources','data','admin']){await route(page);assert(nodes['#page-content'].innerHTML.length>100);}
+    for(const page of ['history','sources','data','admin']){await route(page);assert(nodes['#page-content'].innerHTML.length>100);if(page==='data'){assert.match(nodes['#app'].innerHTML,/href="#data"[^>]*aria-current="page"/);assert.match(nodes['#page-content'].innerHTML,/id="import-file"/);assert.match(nodes['#page-content'].innerHTML,/data-action="export"/);}}
     assert.match(nodes['#page-content'].innerHTML,/Catalog Reference Admin/);
     await click({adminAction:'section',section:'promotions'});
     assert.match(nodes['#page-content'].innerHTML,/<option value="worm"/);
@@ -263,6 +266,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     persisted.catalog.units.find(u=>u.id==='white-mage').currencyId='gold';
     persisted.catalog.units.find(u=>u.id==='mirror').maxLevel=null;
     persisted.catalog.dhModes=[{id:'0',name:'No DH',enabled:true}];
+    storage.set('gc-planner:v1',JSON.stringify(persisted));
     windowHandlers.storage({key:'gc-planner:v1',newValue:JSON.stringify(persisted)});
     let download;
     document.createElement=()=>({click(){download=saved.fetch(this.href).then(r=>r.json());}});
@@ -281,7 +285,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     await route('data');nodes['#confirm-import']={};
     for(const f of handlers.change??[])await f({target:{id:'import-file',dataset:{},files:[{size:1000,text:async()=>JSON.stringify(oldBackup)}],value:'backup.json'}});
     assert.equal(typeof nodes['#confirm-import'].onclick,'function');
-    nodes['#confirm-import'].onclick();
+    await nodes['#confirm-import'].onclick();
     const imported=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(imported.profile.name,'Imported capped account');
     assert.equal(imported.catalog.units.find(u=>u.id==='white-mage').maxLevel,10000);
@@ -307,7 +311,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.match(nodes['#modal'].innerHTML,/name="level:castle"/);
     assert.match(nodes['#modal'].innerHTML,/name="level:town-archers"/);
     globalThis.FormData=class{get(k){return k==='name'?'Imported capped account':k==='wave'?'1000':null;}*[Symbol.iterator](){yield['level:slinger','42'];yield['promotion:slinger','fire-slinger'];}};
-    for(const f of handlers.submit??[])f({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});
+    for(const f of handlers.submit??[])await f({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});
     globalThis.FormData=realFormData;
     const afterReplacement=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(afterReplacement.profile.levels.dorothy,350);
@@ -351,7 +355,7 @@ test('startup cleans global DH from an existing browser save before exporting',a
     querySelector:s=>{if(!nodes.has(s))nodes.set(s,{innerHTML:'',textContent:'',classList:{add(){},remove(){}}});return nodes.get(s);},
     querySelectorAll:()=>[],addEventListener:(type,f)=>(handlers[type]??=[]).push(f),
     createElement:()=>({click(){download=saved.fetch(this.href).then(r=>r.json());}})};
-  globalThis.window={addEventListener(){},scrollTo(){}};
+  globalThis.window={addEventListener(){},scrollTo(){},navigator:{locks:{request:async(_name,_options,callback)=>callback()}}};
   globalThis.location={hash:'#data'};
   globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
   globalThis.fetch=async url=>({ok:true,json:async()=>JSON.parse(await readFile(new URL(`../dist/${url.replace('./','')}`,import.meta.url),'utf8'))});

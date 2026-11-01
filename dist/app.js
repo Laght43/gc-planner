@@ -1,12 +1,16 @@
-import { clone, migrateGlobalDh, initialState, demoProfile, newProfile, validateState, validatePreset, validateProfile, numberValue,
+import { createId } from './ids.js';
+import { clone, initialState, demoProfile, newProfile, validateState, validatePreset, validateProfile, numberValue,
   analyze as coreAnalyze, sortUpgrades, compareSnapshots, entriesFor, CORE_UNIT_IDS, ensureCoreEntries } from './core.js';
 
-import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, supportsLevel, slotUsage, validateDeck, minLevel, levelLimit, migrateV1 } from './catalog.js';
+import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, supportsLevel, slotUsage, validateDeck, minLevel, levelLimit } from './catalog.js';
 import { createAdmin } from './admin.js';
 import { getLang, setLang, getLocale, ui, LANG_STORAGE_KEY, SUPPORTED_LANGS, localizeCatalogData, localizeSource, STRINGS } from './i18n.js';
-import { supportsEquipment, migrateEquipmentState } from './equipment.js';
+import { supportsEquipment } from './equipment.js';
 import { applyOrbDraft } from './orbs.js';
 import { createEquipmentEditor, equipmentText } from './equipment-ui.js';
+import { prepareState } from './migrations.js';
+import { parseBackup, serializeBackup, checkBackupSize } from './backups.js';
+import { createSaveStore, SaveConflictError, SAVE_KEY } from './save-store.js';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -56,7 +60,12 @@ const icons = {
   save: '<path d="M4 3h13l4 4v14H3V3h1ZM7 3v6h9V3M7 21v-8h10v8"/>'
 };
 const icon = (name, extra = '') => `<svg class="icon ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? icons.target}</svg>`;
-const KEY = 'gc-planner:v1';
+const KEY = SAVE_KEY;
+const saveStore = createSaveStore({
+  storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) },
+  locks: window.navigator?.locks, indexedDB: window.indexedDB
+});
+let backupPending = false, saveConflict = false, saveInProgress = false;
 let builtins, units, sources, state, catalog, defaultCatalog, admin, demo = false, page = 'dashboard', view = 'cards', filter = 'all', sort = 'relative';
 let storageError = '', corrupt = null, draft = null, draftKey = 'general', editorCategory = 'all', dragIndex = null, compareA = '', compareB = '', toastTimer;
 const equipmentEditor = createEquipmentEditor({
@@ -111,22 +120,35 @@ function toast(message) {
   $('#toast').textContent = message; $('#toast').classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 4500);
 }
-function persist() {
+async function persist(candidate = state, { allowRecovery = false } = {}) {
   const s = ui();
-  if (corrupt !== null) { storageError = s.toastCorruptBlock; return false; }
-  state.updatedAt = new Date().toISOString();
+  if(saveInProgress) throw new Error(s.toastSaveInProgress);
+  if (corrupt !== null && !allowRecovery) { storageError = s.toastCorruptBlock; return false; }
+  let validated = false;
+  saveInProgress = true;
+  $('#page-content')?.setAttribute?.('inert', '');
+  $('#modal')?.setAttribute?.('inert', '');
   try {
-    validateState(state, builtins);
-    localStorage.setItem(KEY, JSON.stringify(state));
-    storageError = ''; return true;
+    validateState(candidate, builtins);
+    validated = true;
+    state = await saveStore.write(candidate, { backupOriginal: backupPending });
+    catalog = state.catalog; units = catalog.units;
+    storageError = ''; saveConflict = false; backupPending = false;
+    return true;
   } catch (err) {
-    storageError = s.toastSaveFailed(err.message);
+    if(validated){state=candidate;catalog=state.catalog;units=catalog.units;}
+    if (err instanceof SaveConflictError) saveConflict = true;
+    storageError = saveConflict ? s.saveConflictBody : s.toastSaveFailed(err.message);
     toast(storageError); return false;
+  } finally {
+    saveInProgress=false;
+    $('#page-content')?.removeAttribute?.('inert');
+    $('#modal')?.removeAttribute?.('inert');
   }
 }
 function shell() {
   const s = ui(), lang = getLang();
-  const nav = [['dashboard', 'grid', s.navDashboard], ['presets', 'sliders', s.navPresets], ['equipment', 'sword', equipmentText().title], ['history', 'clock', s.navHistory], ['sources', 'book', s.navSources], ['admin', 'sliders', s.navAdmin]];
+  const nav = [['dashboard', 'grid', s.navDashboard], ['presets', 'sliders', s.navPresets], ['equipment', 'sword', equipmentText().title], ['history', 'clock', s.navHistory], ['sources', 'book', s.navSources], ['admin', 'sliders', s.navAdmin], ['data', 'download', s.navData]];
   const breadcrumbs = { dashboard: s.breadcrumbDashboard, presets: s.breadcrumbPresets, history: s.breadcrumbHistory, sources: s.breadcrumbSources, data: s.breadcrumbData, admin: s.breadcrumbAdmin };
   $('#app').innerHTML = `
     <aside class="sidebar">
@@ -134,7 +156,6 @@ function shell() {
       <div class="nav-label">${s.navSpace}</div>
       <nav aria-label="${escape(s.navAria)}">${nav.map(([id, i, name]) => `<a href="#${id}" class="nav-item ${page === id ? 'active' : ''}" ${page === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${name}</span>${id === 'history' && state.snapshots.length ? `<small>${state.snapshots.length}</small>` : ''}</a>`).join('')}</nav>
       <div class="sidebar-bottom"><div class="local-note">${icon('shield')}<strong>${s.localNoteTitle}</strong><p>${s.localNoteSub}</p></div>
-      <a href="#data" class="nav-item ${page === 'data' ? 'active' : ''}">${icon('download')}<span>${s.navData}</span></a>
       <div class="sidebar-footer"><span class="dot"></span> ${s.fanProject} <span>v0.2</span></div></div>
     </aside>
     <div class="workspace">
@@ -149,7 +170,7 @@ function shell() {
         </div>
       </header>
       <main id="main" tabindex="-1">
-        ${storageError ? `<div class="notice danger">${icon('info')}<span>${escape(storageError)} <a href="#data">${s.goToData}</a></span></div>` : ''}
+        ${storageError ? `<div class="notice danger">${icon('info')}<span>${escape(storageError)} <a href="#data">${s.goToData}</a>${saveConflict ? `<div><button class="button secondary" data-action="export">${s.btnExportLocal}</button><button class="button secondary" data-action="load-latest">${s.btnLoadLatest}</button></div>` : ''}</span></div>` : ''}
         ${demo && page !== 'admin' ? `<div class="demo-banner"><span>${icon('info')} ${s.demoBannerText}</span><button data-action="start">${s.demoBannerAction} ${icon('arrow')}</button></div>` : ''}
         <div id="page-content"></div>
       </main>
@@ -326,6 +347,7 @@ function dataPage() {
     `<div class="data-grid"><section class="panel"><span class="accent-icon">${icon('download')}</span><h2>${s.backupHeading}</h2><p>${s.backupBody}</p><button class="button primary" data-action="export">${icon('download')} ${s.btnExportData}</button><small class="block muted">${s.lastSavedPrefix} ${state.updatedAt ? date(state.updatedAt) : s.notSavedYet}</small></section>
     <section class="panel"><span class="accent-icon">${icon('upload')}</span><h2>${s.restoreHeading}</h2><p>${s.restoreBody}</p><label class="button secondary file-button">${icon('upload')} ${s.btnChooseJson}<input type="file" id="import-file" accept=".json,application/json"></label><small class="block muted">${s.restoreHint}</small></section></div>
     ${corrupt !== null ? `<section class="panel"><h2>${s.corruptHeading}</h2><p>${s.corruptBody}</p><button class="button secondary" data-action="export-corrupt">${s.btnDownloadOriginal}</button><button class="button secondary" data-action="clear-corrupt">${s.btnStartFreshSave}</button></section>` : ''}
+    <section class="panel"><h2>${s.previousBackupHeading}</h2><p>${s.previousBackupBody}</p><button class="button secondary" data-action="export-previous">${s.btnDownloadPrevious}</button></section>
     ${state.migrationNotes?.length ? `<section class="panel"><h2>${s.migrationReportHeading}</h2><ul>${state.migrationNotes.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><button class="button secondary" data-action="export-legacy">${s.btnDownloadV1}</button></section>` : ''}
     <section class="panel"><h2>${s.catalogConfigHeading}</h2><p>${s.catalogConfigBody}</p><p class="muted">${s.catalogConfigSub}</p><button class="button secondary" data-action="demo">${icon('target')} ${demo ? s.btnExitDemo : s.btnViewDemo}</button></section>`;
 }
@@ -384,16 +406,21 @@ function openEditor(p, copy = false) {
   const s = ui();
   draft=clone(p); draftKey='general'; editorCategory='all';
   draft.variants = { general: ensureCoreEntries(draft.variants.general ?? Object.values(draft.variants)[0] ?? [], catalog) };
-  if(copy){draft.id=`custom-${crypto.randomUUID()}`;draft.name=`${p.name} · ${s.copySuffix}`;draft.status='custom';draft.version='1.0.0';draft.changelog=[s.copyChangelog(p.name, p.version)];}
+  if(copy){draft.id=`custom-${createId()}`;draft.name=`${p.name} · ${s.copySuffix}`;draft.status='custom';draft.version='1.0.0';draft.changelog=[s.copyChangelog(p.name, p.version)];}
   page='presets'; location.hash='presets'; render();
 }
 function download(content, name) {
   const url=URL.createObjectURL(new Blob([content],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function exportState() { download(JSON.stringify(state,null,2),`gc-planner-${new Date().toISOString().slice(0,10)}.json`); }
+function exportState() {
+  if(saveConflict && (draft || equipmentEditor.hasChanges() || document.querySelector('#modal form')))
+    throw new Error(ui().finishEditsBeforeExport);
+  download(serializeBackup(state),`gc-planner-${new Date().toISOString().slice(0,10)}.json`);
+}
 async function action(name, button) {
   const s = ui(), id=button?.dataset.id;
+  if(saveInProgress)throw new Error(s.toastSaveInProgress);
   if (name === 'open-equipment') {
     if (demo) return startDialog();
     if (page === 'presets' && draft && !confirm(s.confirmLeaveEditor)) return;
@@ -405,6 +432,17 @@ async function action(name, button) {
     return;
   }
   if(name==='go-admin') {$('#modal').close();location.hash='admin';return;}
+  if(name==='export-previous'){const raw=localStorage.getItem(KEY+':backup-before-change');if(raw)download(raw,'gc-planner-before-change.json');else toast(s.toastNoPreviousBackup);return;}
+  if(name==='load-latest') {
+    if(!confirm(s.confirmLoadLatest)) return;
+    const raw=saveStore.current();
+    const loaded=raw===null ? initialState(clone(defaultCatalog)) : prepareState(parseBackup(raw),defaultCatalog,builtins);
+    backupPending=raw!==null && JSON.stringify(JSON.parse(raw))!==JSON.stringify(loaded);
+    localizeCatalogData(loaded.catalog,getLang());
+    state=loaded;catalog=state.catalog;units=catalog.units;saveStore.accept(raw);
+    corrupt=null;storageError='';saveConflict=false;demo=raw===null;draft=null;admin.discard();equipmentEditor.discard();
+    $('#modal').close();render();return;
+  }
   if(name==='export-legacy'){const raw=localStorage.getItem(KEY+':backup-v1');if(raw)download(raw,'gc-planner-original-v1.json');else toast(s.toastNoV1Backup);return;}
   if(name==='close-modal') {$('#modal').close();return;}
   if(name==='start') return startDialog();
@@ -425,17 +463,17 @@ async function action(name, button) {
     return openEditor(active(),active().status!=='custom');
   }
   if(name==='clone-preset'||name==='edit-preset') return openEditor(presets().find(p=>p.id===id),name==='clone-preset');
-  if(name==='new-preset') return openEditor({id:`custom-${crypto.randomUUID()}`,name:s.defaultPresetName,version:'1.0.0',description:'',status:'custom',updated:new Date().toISOString().slice(0,10),sourceIds:[],changelog:[],variants:{general:ensureCoreEntries([],catalog)}});
+  if(name==='new-preset') return openEditor({id:`custom-${createId()}`,name:s.defaultPresetName,version:'1.0.0',description:'',status:'custom',updated:new Date().toISOString().slice(0,10),sourceIds:[],changelog:[],variants:{general:ensureCoreEntries([],catalog)}});
   if(name==='cancel-editor') {if(!confirm(s.confirmCancelEditor))return;draft=null;render();return;}
   if(name==='save-preset') {
     captureDraft(); if(!$('#preset-form').reportValidity())return;
     validatePreset(draft,catalog);draft.updated=new Date().toISOString().slice(0,10);draft.changelog=[...draft.changelog,s.editChangelog(draft.updated)].slice(-100);
     const i=state.customPresets.findIndex(p=>p.id===draft.id);
     if(i<0){if(state.customPresets.length>=100)throw new Error(s.errMaxPresets);state.customPresets.push(clone(draft));}else state.customPresets[i]=clone(draft);
-    state.activePreset=draft.id;draft=null;const saved=persist();render();toast(saved?s.toastPresetSaved:s.toastPresetInMemory);return;
+    state.activePreset=draft.id;draft=null;const saved=await persist();render();toast(saved?s.toastPresetSaved:s.toastPresetInMemory);return;
   }
-  if(name==='use-preset'){state.activePreset=id;persist();page='dashboard';location.hash='dashboard';render();return;}
-  if(name==='delete-preset'){if(!confirm(s.confirmDeletePreset))return;state.customPresets=state.customPresets.filter(p=>p.id!==id);if(state.activePreset===id)state.activePreset=presets()[0]?.id ?? null;persist();render();return;}
+  if(name==='use-preset'){state.activePreset=id;await persist();page='dashboard';location.hash='dashboard';render();return;}
+  if(name==='delete-preset'){if(!confirm(s.confirmDeletePreset))return;state.customPresets=state.customPresets.filter(p=>p.id!==id);if(state.activePreset===id)state.activePreset=presets()[0]?.id ?? null;await persist();render();return;}
   if(['move-up','move-down','remove-entry'].includes(name)) {
     captureDraft();const rows=draft.variants[draftKey],i=Number(button.dataset.index);
     if(name==='remove-entry'){if(isCoreUnit(rows[i]?.unitId))return;rows.splice(i,1);}
@@ -456,15 +494,16 @@ async function action(name, button) {
     if(state.snapshots.length>=1000)throw new Error(s.errMaxSnapshots);
     showDialog(s.snapshotDialogTitle,`<form id="snapshot-form"><label>${s.fieldSnapshotLabel}<input name="label" value="${escape(s.defaultSnapshotLabel(fmt(state.profile.wave)))}" maxlength="100" required></label><p class="muted">${s.snapshotDialogHint}</p><div class="dialog-actions"><button class="button primary">${icon('save')} ${s.btnSave}</button></div></form>`);return;
   }
-  if(name==='delete-snapshot'){if(!confirm(s.confirmDeleteSnapshot))return;state.snapshots=state.snapshots.filter(sn=>sn.id!==id);persist();render();return;}
+  if(name==='delete-snapshot'){if(!confirm(s.confirmDeleteSnapshot))return;state.snapshots=state.snapshots.filter(sn=>sn.id!==id);await persist();render();return;}
   if(name==='export')return exportState();
   if(name==='export-corrupt')return download(corrupt,'gc-planner-recovery.json');
-  if(name==='clear-corrupt'){if(!confirm(s.confirmClearCorrupt))return;corrupt=null;persist();render();return;}
+  if(name==='clear-corrupt'){if(!confirm(s.confirmClearCorrupt))return;backupPending=true;if(await persist(state,{allowRecovery:true}))corrupt=null;render();return;}
   if(name==='demo'){demo=!demo;page='dashboard';location.hash='dashboard';render();return;}
 }
 document.addEventListener('input',event=>{if(page==='admin')admin.input(event);});
 document.addEventListener('click',event=>{
-  const adminButton=event.target.closest('[data-admin-action]');if(adminButton){event.preventDefault();admin.click(adminButton).then(changed=>{if(changed)render();}).catch(err=>toast(err.message));return;}
+  if(saveInProgress){event.preventDefault();toast(ui().toastSaveInProgress);return;}
+  const adminButton=event.target.closest('[data-admin-action]');if(adminButton){event.preventDefault();if(saveInProgress){toast(ui().toastSaveInProgress);return;}admin.click(adminButton).then(changed=>{if(changed)render();}).catch(err=>{render();toast(err.message);});return;}
 
   const button=event.target.closest('[data-action],[data-view],[data-filter],[data-editor-category],[data-lang]');
   if(!button)return;
@@ -474,11 +513,12 @@ document.addEventListener('click',event=>{
   if(button.dataset.filter){filter=button.dataset.filter;render();}
   if(button.dataset.editorCategory){captureDraft();editorCategory=button.dataset.editorCategory;render();}
 });
-document.addEventListener('submit',event=>{
+document.addEventListener('submit',async event=>{
   event.preventDefault();const f=event.target;if(f.id==='admin-form')return;
+  if(saveInProgress){toast(ui().toastSaveInProgress);return;}
   if (f.id === 'equipment-form') {
     if (demo) { startDialog(); return; }
-    if (equipmentEditor.save()) { const saved = persist(); render(); toast(saved ? equipmentText().saved : ui().toastSavedMemory); }
+    if (equipmentEditor.save()) { const saved = await persist(); render(); toast(saved ? equipmentText().saved : ui().toastSavedMemory); }
     else render();
     return;
   }
@@ -504,9 +544,9 @@ document.addEventListener('submit',event=>{
       $('#modal').close();render();return;
     } else if(f.id==='snapshot-form'){
       const label=data.get('label').trim();if(!label)throw new Error(s.errEnterSnapshotLabel);
-      state.snapshots.push({id:crypto.randomUUID(),label,createdAt:new Date().toISOString(),profile:clone(state.profile),preset:clone(active()),catalog:clone(catalog)});
+      state.snapshots.push({id:createId(),label,createdAt:new Date().toISOString(),profile:clone(state.profile),preset:clone(active()),catalog:clone(catalog)});
     } else return;
-    const saved=persist();$('#modal').close();render();toast(saved?s.toastSavedBrowser:s.toastSavedMemory);
+    const saved=await persist();$('#modal').close();render();toast(saved?s.toastSavedBrowser:s.toastSavedMemory);
   } catch(err){const error=f.querySelector('.form-error');if(error)error.textContent=err.message;else toast(err.message);}
 });
 document.addEventListener('change',async event=>{
@@ -514,15 +554,15 @@ document.addEventListener('change',async event=>{
   try{
     if (page === 'equipment' && equipmentEditor.change(event)) { render(); return; }
     if(page==='admin'){if(await admin.change(event))render();return;}
-    if(el.id==='preset-select'){state.activePreset=el.value;persist();render();}
+    if(el.id==='preset-select'){if(saveInProgress){render();return;}state.activePreset=el.value;await persist();render();}
     if(el.id==='sort-select'){sort=el.value;render();}
     if(el.id==='compare-a'||el.id==='compare-b'){if(el.id==='compare-a')compareA=el.value;else compareB=el.value;render();}
     if(el.dataset.field==='mode'||el.dataset.field==='unitId'){captureDraft();render();}
     if(el.id==='import-file'){
-      const file=el.files[0];if(!file)return;if(file.size>5*1024*1024)throw new Error(s.errFileOver5Mb);
-      let imported=JSON.parse(await file.text());if(imported.schemaVersion===1)imported=migrateV1(imported,defaultCatalog);migrateEquipmentState(imported);syncCatalog(imported.catalog,defaultCatalog);validateState(imported,builtins);if(!imported.catalog)throw new Error(s.errMissingV2Catalog);
+      const file=el.files[0];if(!file)return;checkBackupSize(file.size);
+      const imported=prepareState(parseBackup(await file.text()),defaultCatalog,builtins);
       showDialog(s.restoreDialogTitle,`<p>${s.restoreDialogMeta(escape(imported.profile.name), fmt(imported.profile.wave), imported.snapshots.length, imported.customPresets.length)}</p><p class="muted">${s.restoreDialogHint}</p><div class="dialog-actions"><button class="button secondary" data-action="export">${s.btnSaveCurrentCopy}</button><button class="button primary" id="confirm-import">${s.btnRestore}</button></div>`);
-      $('#confirm-import').onclick=()=>{state=clone(imported);localizeCatalogData(state.catalog,getLang());catalog=state.catalog;units=catalog.units;admin.discard();equipmentEditor.discard();corrupt=null;demo=false;draft=null;const saved=persist();$('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);};
+      $('#confirm-import').onclick=async()=>{if(saveInProgress)return;backupPending=true;state=clone(imported);localizeCatalogData(state.catalog,getLang());catalog=state.catalog;units=catalog.units;admin.discard();equipmentEditor.discard();demo=false;draft=null;const saved=await persist(state,{allowRecovery:true});if(saved)corrupt=null;$('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);};
       el.value='';
     }
   }catch(err){toast(err.message);if(el.id==='import-file')el.value='';}
@@ -539,112 +579,36 @@ document.addEventListener('drop',e=>{
 });
 document.addEventListener('dragend',()=>{dragIndex=null;document.querySelectorAll('.dragging').forEach(e=>e.classList.remove('dragging'));});
 window.addEventListener('hashchange',()=>{
+  if(saveInProgress){location.hash=page;return;}
   const next=location.hash.slice(1);if(!['dashboard','presets','equipment','history','sources','data','admin'].includes(next))return;
   if(page==='equipment' && next!=='equipment') { if(equipmentEditor.hasChanges() && !confirm(equipmentText().leave)){location.hash='equipment';return;} equipmentEditor.discard(); }
   if(page==='admin'&&admin.hasChanges()&&next!=='admin'){if(!confirm(ui().confirmLeaveAdmin)){location.hash='admin';return;}admin.discard();}
   if(page==='presets'&&draft&&next!=='presets'){if(!confirm(ui().confirmLeaveEditor)){location.hash='presets';return;}draft=null;}
   page=next;render();window.scrollTo(0,0);
 });
-window.addEventListener('beforeunload',e=>{if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||storageError){e.preventDefault();e.returnValue='';}});
-// Refresh other tabs; never silently overwrite an unsaved editor or an open form.
+window.addEventListener('beforeunload',e=>{if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||storageError||saveInProgress){e.preventDefault();e.returnValue='';}});
+// Events are hints: read the actual latest value instead of adopting a queued,
+// potentially obsolete event. Dirty editors and failed writes keep their state.
 window.addEventListener('storage',e=>{
   if(e.key===LANG_STORAGE_KEY&&e.newValue){switchLanguage(e.newValue);return;}
-  if(e.key!==KEY||!e.newValue)return;
+  if(e.key!==KEY&&e.key!==null)return;
   const s = ui();
-  if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||$('#modal').open){toast(s.toastTabChangedHold);return;}
-  try{const loaded=migrateEquipmentState(JSON.parse(e.newValue));syncCatalog(loaded.catalog,defaultCatalog);state=validateState(loaded,builtins);localizeCatalogData(state.catalog,getLang());catalog=state.catalog;units=catalog.units;admin.discard();equipmentEditor.discard();render();toast(s.toastTabSynced);}catch{toast(s.toastTabIncompatible);}
+  if(saveInProgress){saveConflict=true;storageError=s.saveConflictBody;toast(storageError);return;}
+  if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||$('#modal').open||storageError){
+    if(draft)captureDraft();
+    if(page==='equipment')equipmentEditor.capture();
+    saveConflict=true;storageError=s.saveConflictBody;toast(storageError);render();return;
+  }
+  try {
+    const raw=saveStore.current();
+    if(raw===null){saveConflict=true;storageError=s.saveConflictBody;render();return;}
+    const loaded=prepareState(parseBackup(raw),defaultCatalog,builtins);
+    backupPending=JSON.stringify(JSON.parse(raw))!==JSON.stringify(loaded);
+    localizeCatalogData(loaded.catalog,getLang());state=loaded;saveStore.accept(raw);
+    catalog=state.catalog;units=catalog.units;demo=false;
+    admin.discard();equipmentEditor.discard();render();toast(s.toastTabSynced);
+  } catch {saveConflict=true;storageError=s.saveConflictBody;render();toast(s.toastTabIncompatible);}
 });
-function syncCatalog(target, base) {
-  if (!target?.units || !base?.units) return false;
-  let changed = false;
-  const deprecatedRemovals = ['death-worm'];
-  for (const remId of deprecatedRemovals) {
-    const idx = target.units.findIndex(u => u.id === remId);
-    if (idx >= 0) {
-      target.units.splice(idx, 1);
-      changed = true;
-    }
-  }
-  if (Array.isArray(target.categories) && Array.isArray(base.categories)) {
-    for (const bc of base.categories) {
-      const tc = target.categories.find(c => c.id === bc.id);
-      if (!tc) {
-        const bIdx = base.categories.findIndex(c => c.id === bc.id);
-        const prevId = bIdx > 0 ? base.categories[bIdx - 1].id : null;
-        const tIdx = prevId ? target.categories.findIndex(c => c.id === prevId) : -1;
-        if (tIdx >= 0) target.categories.splice(tIdx + 1, 0, clone(bc));
-        else target.categories.push(clone(bc));
-        changed = true;
-      } else {
-        if (bc.id === 'castle-part' && tc.slotLimit === 4 && bc.slotLimit === 3) {
-          tc.slotLimit = 3;
-          changed = true;
-        }
-        if (bc.id === 'treasure' && tc.slotLimit === null && bc.slotLimit === 4) {
-          tc.slotLimit = 4;
-          tc.name = bc.name;
-          changed = true;
-        }
-      }
-    }
-  }
-  const names = new Set(target.units.map(u => u.name.trim().toLowerCase()));
-  for (const bu of base.units) {
-    const tu = target.units.find(u => u.id === bu.id);
-    if (!tu) {
-      if (!names.has(bu.name.trim().toLowerCase())) {
-        target.units.push(clone(bu));
-        names.add(bu.name.trim().toLowerCase());
-        changed = true;
-      }
-    } else {
-      if (bu.id.startsWith('altar-of-') && tu.kind === 'building' && bu.kind === 'altar') {
-        tu.kind = 'altar';
-        changed = true;
-      }
-      if (bu.kind === 'castle-base' && tu.kind === 'castle-part') {
-        tu.kind = 'castle-base';
-        changed = true;
-      }
-      if (bu.kind === 'treasure-weapon' && tu.kind === 'treasure') {
-        tu.kind = 'treasure-weapon';
-        changed = true;
-      }
-      if (['treasure', 'treasure-weapon', 'building', 'altar'].includes(bu.kind) && (tu.maxLevel === null || (bu.kind === 'altar' && tu.maxLevel === 21)) && bu.maxLevel !== null) {
-        tu.maxLevel = bu.maxLevel;
-        tu.notes = bu.notes;
-        changed = true;
-      }
-      // Fill verified caps absent from older catalogs; preserve custom limits.
-      if (['hero', 'tower', 'castle-part', 'castle-base'].includes(bu.kind) && bu.maxLevel !== null &&
-          (tu.maxLevel == null || bu.kind === 'hero' && bu.maxLevel === 10000 && [21, 99].includes(tu.maxLevel))) {
-        tu.maxLevel = bu.maxLevel;
-        tu.notes = tu.notes.replaceAll('10,000+', '10,000').replaceAll('10 000+', '10 000');
-        changed = true;
-      }
-      if (bu.kind === 'hero' && bu.maxLevel === 10000 && bu.currencyId === 'crystals' && [null, 'gold'].includes(tu.currencyId)) {
-        tu.currencyId = 'crystals';
-        changed = true;
-      }
-      if (bu.id === 'zeus' && tu.promotions.some(p => p.id === 'quick-charge')) {
-        tu.promotions = clone(bu.promotions);
-        changed = true;
-      } else if (['hero', 'tower'].includes(tu.kind) && Array.isArray(bu.promotions)) {
-        for (const bp of bu.promotions) {
-          const existing = tu.promotions.find(p => p.id === bp.id);
-          if (!existing) {
-            tu.promotions.push(clone(bp));
-            changed = true;
-          } else if (bu.id === 'slinger' && bp.id === 'spear-slinger' && existing.name === 'Spear Slinger') {
-            existing.name = bp.name;
-            changed = true;
-          }
-        }
-      }
-    }
-  }
-  return changed;
-}
 async function init(){
   try {
     const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
@@ -663,34 +627,25 @@ async function init(){
   sources=s;
   builtins.forEach(p=>validatePreset(p,catalog));
   state=initialState(catalog);
-  admin=createAdmin({getCatalog:()=>catalog,escape,icon,download,toast,onSave:async c=>{const candidate={...state,catalog:c,updatedAt:new Date().toISOString()};validateState(candidate,builtins);if(corrupt!==null)throw new Error(ui().toastCorruptBlock);localStorage.setItem(KEY,JSON.stringify(candidate));state=candidate;catalog=c;units=c.units;storageError='';}});
-  try{
-    const raw=localStorage.getItem(KEY);
-    if(raw){try{let loaded=JSON.parse(raw);if(loaded.schemaVersion===1){loaded=migrateV1(loaded,defaultCatalog);if(loaded.activePreset && !builtins.some(p=>p.id===loaded.activePreset) && !loaded.customPresets?.some(p=>p.id===loaded.activePreset))loaded.activePreset=loaded.customPresets?.[0]?.id ?? null;validateState(loaded,builtins);localStorage.setItem(KEY+':backup-v1',raw);localStorage.setItem(KEY,JSON.stringify(loaded));}migrateEquipmentState(loaded);let synced=migrateGlobalDh(loaded);synced=syncCatalog(loaded.catalog,defaultCatalog)||synced;
-    if(loaded.profile?.levels){
-      if(Object.hasOwn(loaded.profile.levels,'death-worm')){loaded.profile.levels.worm=Math.max(loaded.profile.levels.worm??0,loaded.profile.levels['death-worm']??0);delete loaded.profile.levels['death-worm'];synced=true;}
-      if(Object.hasOwn(loaded.profile.levels,'ice-sorcerer')){loaded.profile.levels['ice-sorceress']=Math.max(loaded.profile.levels['ice-sorceress']??0,loaded.profile.levels['ice-sorcerer']??0);delete loaded.profile.levels['ice-sorcerer'];synced=true;}
-    }
-    if(loaded.profile?.promotions){
-      if(Object.hasOwn(loaded.profile.promotions,'ice-sorcerer')){if(!loaded.profile.promotions['ice-sorceress'])loaded.profile.promotions['ice-sorceress']=loaded.profile.promotions['ice-sorcerer'];delete loaded.profile.promotions['ice-sorcerer'];synced=true;}
-    }
-    if(Array.isArray(loaded.customPresets)){
-      for(const p of loaded.customPresets){
-        if(!p?.variants)continue;
-        for(const [k,rows]of Object.entries(p.variants)){
-          const newRows=[];
-          for(const row of rows){
-            if(row.unitId==='death-worm'){synced=true;if(newRows.some(e=>e.unitId==='worm'))continue;newRows.push({...row,unitId:'worm',name:'Worm'});}
-            else if(row.unitId==='ice-sorcerer'){synced=true;if(newRows.some(e=>e.unitId==='ice-sorceress'))continue;newRows.push({...row,unitId:'ice-sorceress',name:'Ice Sorcerer'});}
-            else newRows.push(row);
-          }
-          p.variants[k]=newRows.map((r,i)=>({...r,priority:i+1}));
-        }
+  admin=createAdmin({getCatalog:()=>catalog,escape,icon,download,toast,onSave:async c=>{
+    const candidate={...state,catalog:c};
+    if(!await persist(candidate))throw new Error(storageError);
+  }});
+  try {
+    const raw=saveStore.current();saveStore.accept(raw);
+    if(raw!==null) {
+      let loaded;
+      try {
+        const input=parseBackup(raw);
+        loaded=prepareState(input,defaultCatalog,builtins);
+        backupPending=JSON.stringify(input)!==JSON.stringify(loaded);
+      } catch {corrupt=raw;storageError=ui().toastCorruptLoaded;}
+      if(loaded) {
+        localizeCatalogData(loaded.catalog,getLang());state=loaded;catalog=state.catalog;units=catalog.units;
+        if(backupPending)await persist();
       }
-    }
-    localizeCatalogData(loaded.catalog,getLang());if(loaded.activePreset && !builtins.some(p=>p.id===loaded.activePreset) && !loaded.customPresets?.some(p=>p.id===loaded.activePreset)){loaded.activePreset=loaded.customPresets?.[0]?.id ?? null;synced=true;}state=validateState(loaded,builtins);if(!state.catalog)throw new Error('Missing catalog');if(synced)localStorage.setItem(KEY,JSON.stringify(loaded));catalog=state.catalog;units=catalog.units;}catch{corrupt=raw;storageError=ui().toastCorruptLoaded;}}
-    else demo=true;
-  }catch{storageError=ui().toastStorageBlocked;}
+    } else demo=true;
+  } catch {storageError=ui().toastStorageBlocked;}
   const hash=location.hash.slice(1);if(['dashboard','presets','equipment','history','sources','data','admin'].includes(hash))page=hash;
   render();
 }

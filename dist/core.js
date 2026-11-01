@@ -174,6 +174,8 @@ export function migrateGlobalDh(state) {
 }
 export function validateState(state, builtins = []) {
   if (!state || state.schemaVersion !== SCHEMA_VERSION) throw new Error(msg('Unknown file version. GC Planner v2 or v1 migration is required.', 'Невідома версія файлу. Потрібен GC Planner v2 або міграція v1.'));
+  if (state.saveRevision !== undefined && (typeof state.saveRevision !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(state.saveRevision)))
+    throw new Error(msg('Invalid save revision.', 'Некоректна версія збереження.'));
   if (state.updatedAt !== null && (typeof state.updatedAt !== 'string' || !Number.isFinite(Date.parse(state.updatedAt))))
     throw new Error(msg('Invalid save timestamp.', 'Некоректна дата збереження.'));
   const catalog = validateCatalog(state.catalog);

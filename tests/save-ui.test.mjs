@@ -1,0 +1,172 @@
+// Real app event handlers with a DOM adapter; browser layout is outside this test.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { initialState, clone } from '../dist/core.js';
+import { SAVE_KEY } from '../dist/save-store.js';
+import { serializeBackup } from '../dist/backups.js';
+
+const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
+const fresh=()=>{const state=initialState(clone(catalog));state.profile.name='Initial';state.profile.wave=1000;return state;};
+let sequence=0;
+async function withApp(raw,run,{locks={request:async(_name,_options,callback)=>callback()}}={}) {
+  const keys=['document','window','location','localStorage','fetch','confirm','FormData'];
+  const saved=Object.fromEntries(keys.map(k=>[k,globalThis[k]]));
+  const storage=new Map(raw===null?[]:[[SAVE_KEY,raw]]),handlers={},windowHandlers={},timers=[];
+  const realSetTimeout=globalThis.setTimeout;
+  globalThis.setTimeout=(fn,ms,...args)=>{const id=realSetTimeout(fn,ms,...args);timers.push(id);return id;};
+  const element=()=>({innerHTML:'',textContent:'',open:false,classList:{add(){},remove(){},toggle(){}},showModal(){this.open=true;},close(){this.open=false;}});
+  const nodes=Object.fromEntries(['#app','#page-content','#modal','#toast','.skip','#confirm-import'].map(k=>[k,element()]));
+  let download;
+  globalThis.document={documentElement:{lang:'en'},title:'',
+    querySelector:s=>s==='#admin-form'?{reportValidity:()=>true}:nodes[s]??null,
+    querySelectorAll:()=>[],addEventListener:(type,handler)=>(handlers[type]??=[]).push(handler),
+    createElement:()=>({click(){download=saved.fetch(this.href).then(r=>r.json());}})};
+  globalThis.window={addEventListener:(type,handler)=>windowHandlers[type]=handler,scrollTo(){},navigator:{locks}};
+  globalThis.location={hash:'#data'};globalThis.confirm=()=>true;
+  globalThis.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
+  globalThis.fetch=async url=>({ok:true,json:async()=>JSON.parse(await readFile(new URL(`../dist/${url.replace('./','')}`,import.meta.url),'utf8'))});
+  const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
+  const click=async dataset=>{const button={dataset};for(const handler of handlers.click??[])handler({target:{closest:selector=>selector.includes('data-admin-action')?(dataset.adminAction?button:null):dataset.adminAction?null:button},preventDefault(){}});await tick();};
+  const submitProfile=async(name,wave,levels={})=>{
+    globalThis.FormData=class {get(key){return key==='name'?name:key==='wave'?String(wave):null;}*[Symbol.iterator](){for(const [id,level]of Object.entries(levels))yield['level:'+id,String(level)];}};
+    try {for(const handler of handlers.submit??[])await handler({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});}
+    finally {globalThis.FormData=saved.FormData;}
+  };
+  const exportData=async()=>{download=undefined;await click({action:'export'});assert(download,'export should trigger a file download');return download;};
+  const route=async page=>{location.hash='#'+page;windowHandlers.hashchange();await tick();};
+  try {
+    await import(`../dist/app.js?save-ui-${++sequence}`);
+    for(let i=0;i<100&&!nodes['#page-content'].innerHTML;i++)await tick();
+    assert.doesNotMatch(nodes['#app'].innerHTML,/Could not load GC Planner/);
+    await run({storage,nodes,handlers,windowHandlers,click,submitProfile,exportData,route,tick});
+  } finally {
+    timers.forEach(clearTimeout);globalThis.setTimeout=realSetTimeout;
+    for(const key of keys)if(saved[key]===undefined)delete globalThis[key];else globalThis[key]=saved[key];
+  }
+}
+
+test('dirty-tab conflict protects the remote save, exports local edits and requires explicit reload',async()=>{
+  const raw=serializeBackup(fresh());
+  await withApp(raw,async({storage,nodes,windowHandlers,click,submitProfile,exportData})=>{
+    await click({action:'profile'});
+    const remote=fresh();remote.profile.name='Remote';remote.profile.wave=2000;remote.profile.levels.zeus=3000;remote.saveRevision='remote-1';
+    const remoteRaw=serializeBackup(remote);storage.set(SAVE_KEY,remoteRaw);
+    windowHandlers.storage({key:SAVE_KEY,newValue:remoteRaw});
+    assert.match(nodes['#app'].innerHTML,/data-action="load-latest"/);
+    await submitProfile('Local edits',1000,{thor:6000});
+    assert.equal(storage.get(SAVE_KEY),remoteRaw);
+    const local=await exportData();assert.equal(local.profile.name,'Local edits');assert.equal(local.profile.levels.thor,6000);
+    globalThis.confirm=()=>false;await click({action:'load-latest'});
+    assert.equal((await exportData()).profile.name,'Local edits');
+    globalThis.confirm=()=>true;await click({action:'load-latest'});
+    assert.equal((await exportData()).profile.name,'Remote');
+    await submitProfile('Remote plus new edit',2000,{thor:6001});
+    const committed=JSON.parse(storage.get(SAVE_KEY));
+    assert.equal(committed.profile.levels.zeus,3000);assert.equal(committed.profile.levels.thor,6001);
+    assert.notEqual(committed.saveRevision,'remote-1');
+    assert.doesNotMatch(nodes['#app'].innerHTML,/data-action="load-latest"/);
+  });
+});
+
+test('saving is protected even when the external storage event was never delivered',async()=>{
+  await withApp(serializeBackup(fresh()),async({storage,nodes,submitProfile,exportData})=>{
+    const remote=fresh();remote.profile.name='Missed event';const raw=serializeBackup(remote);storage.set(SAVE_KEY,raw);
+    await submitProfile('Local without event',1001,{thor:7000});
+    assert.equal(storage.get(SAVE_KEY),raw);
+    assert.equal((await exportData()).profile.levels.thor,7000);
+    assert.match(nodes['#app'].innerHTML,/data-action="load-latest"/);
+  });
+});
+
+test('migration backs up original browser bytes and import uses the same alias conversion',async()=>{
+  const legacy=fresh();legacy.profile.levels['death-worm']=200;legacy.profile.dh=0;
+  legacy.catalog.units.push({...clone(catalog.units.find(u=>u.id==='worm')),id:'death-worm',name:'Death Worm'});
+  const raw=JSON.stringify(legacy,null,2);
+  await withApp(raw,async({storage,nodes,handlers,exportData})=>{
+    assert.equal(storage.get(SAVE_KEY+':backup-before-change'),raw);
+    assert.equal(JSON.parse(storage.get(SAVE_KEY)).profile.levels.worm,200);
+    for(const handler of handlers.change)await handler({target:{id:'import-file',dataset:{},files:[{size:new Blob([raw]).size,text:async()=>raw}],value:'old.json'}});
+    assert.equal(typeof nodes['#confirm-import'].onclick,'function');
+    const beforeRestore=storage.get(SAVE_KEY);await nodes['#confirm-import'].onclick();
+    assert.equal(storage.get(SAVE_KEY+':backup-before-change'),beforeRestore);
+    assert.equal((await exportData()).profile.levels.worm,200);
+    assert.equal(Object.hasOwn((await exportData()).profile,'dh'),false);
+  });
+});
+
+test('large backup passes the actual file input handler and restores all snapshots',async()=>{
+  const backup=fresh();
+  const preset={id:'history',name:'History',version:'1',description:'',status:'custom',updated:'2026-11-01',sourceIds:[],changelog:[],variants:{general:[]}};
+  for(let i=0;i<100;i++)backup.snapshots.push({id:String(i),label:'Snapshot',createdAt:'2026-11-01T00:00:00Z',catalog:clone(catalog),profile:clone(backup.profile),preset:clone(preset)});
+  const raw=JSON.stringify(backup,null,2);assert(new Blob([raw]).size>5*1024*1024);
+  await withApp(serializeBackup(fresh()),async({nodes,handlers,exportData})=>{
+    for(const handler of handlers.change)await handler({target:{id:'import-file',dataset:{},files:[{size:new Blob([raw]).size,text:async()=>raw}],value:'large.json'}});
+    assert.equal(typeof nodes['#confirm-import'].onclick,'function');await nodes['#confirm-import'].onclick();
+    assert.equal((await exportData()).snapshots.length,100);
+  });
+});
+
+test('failed admin save retains its draft and cannot overwrite another tab',async()=>{
+  await withApp(serializeBackup(fresh()),async({storage,nodes,handlers,click,route,exportData})=>{
+    await route('admin');
+    for(const handler of handlers.input)handler({target:{dataset:{adminPath:'units.2.name'},type:'text',value:'Local Thor'}});
+    const remote=fresh();remote.profile.name='Remote owner';const raw=serializeBackup(remote);storage.set(SAVE_KEY,raw);
+    await click({adminAction:'save'});
+    assert.equal(storage.get(SAVE_KEY),raw);
+    assert.match(nodes['#page-content'].innerHTML,/Local Thor/);
+    assert.equal((await exportData()).catalog.units[2].name,'Local Thor');
+  });
+});
+
+test('invalid import never replaces the original browser save',async()=>{
+  const raw=serializeBackup(fresh());
+  await withApp(raw,async({storage,nodes,handlers})=>{
+    const invalid=fresh();invalid.profile.levels.thor='bad';
+    for(const handler of handlers.change)await handler({target:{id:'import-file',dataset:{},files:[{size:1000,text:async()=>JSON.stringify(invalid)}],value:'bad.json'}});
+    assert.equal(storage.get(SAVE_KEY),raw);
+    assert.notEqual(typeof nodes['#confirm-import'].onclick,'function');
+  });
+});
+
+test('a delayed save warns on tab close and rejects duplicate submissions',async()=>{
+  let release;
+  const locks={request:(_name,_options,callback)=>new Promise(resolve=>{release=()=>resolve(callback());})};
+  await withApp(serializeBackup(fresh()),async({storage,windowHandlers,submitProfile})=>{
+    const pending=submitProfile('First save',1234,{thor:5000});
+    assert.equal(typeof release,'function');
+    let prevented=false;
+    windowHandlers.beforeunload({preventDefault(){prevented=true;}});
+    assert.equal(prevented,true);
+    await submitProfile('Duplicate',9999,{thor:9999});
+    release();await pending;
+    const saved=JSON.parse(storage.get(SAVE_KEY));
+    assert.equal(saved.profile.name,'First save');assert.equal(saved.profile.levels.thor,5000);
+    prevented=false;windowHandlers.beforeunload({preventDefault(){prevented=true;}});
+    assert.equal(prevented,false);
+  },{locks});
+});
+
+test('a queued storage event adopts the actual latest save and uses the common migration',async()=>{
+  await withApp(serializeBackup(fresh()),async({storage,windowHandlers,exportData})=>{
+    const latest=fresh();latest.profile.name='Latest';latest.profile.levels['death-worm']=100;
+    latest.catalog.units.push({...clone(catalog.units.find(u=>u.id==='worm')),id:'death-worm',name:'Death Worm'});
+    storage.set(SAVE_KEY,serializeBackup(latest));
+    windowHandlers.storage({key:SAVE_KEY,newValue:serializeBackup(fresh())});
+    const exported=await exportData();
+    assert.equal(exported.profile.name,'Latest');assert.equal(exported.profile.levels.worm,100);
+  });
+});
+
+test('failed startup validation preserves the original and a later restore backs it up',async()=>{
+  const invalid=fresh();invalid.profile.levels.thor='invalid';const raw=serializeBackup(invalid);
+  await withApp(raw,async({storage,nodes,handlers})=>{
+    assert.equal(storage.get(SAVE_KEY),raw);
+    assert.match(nodes['#page-content'].innerHTML,/Damaged save recovery/);
+    const valid=serializeBackup(fresh());
+    for(const handler of handlers.change)await handler({target:{id:'import-file',dataset:{},files:[{size:valid.length,text:async()=>valid}],value:'valid.json'}});
+    await nodes['#confirm-import'].onclick();
+    assert.equal(storage.get(SAVE_KEY+':backup-before-change'),raw);
+    assert.equal(JSON.parse(storage.get(SAVE_KEY)).profile.name,'Initial');
+  });
+});

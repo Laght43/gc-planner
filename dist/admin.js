@@ -1,3 +1,4 @@
+import { createId } from './ids.js';
 import { validateCatalog, canHavePromotions, supportsPromotion } from './catalog.js';
 import { ui, localizeCatalogData, getLang } from './i18n.js';
 
@@ -8,7 +9,7 @@ export function createAdmin({ getCatalog, onSave, escape: esc, icon, download, t
     const a = ui().admin;
     return [['units',a.secUnits],['promotions',a.secPromotions],['categories',a.secCategories],['roles',a.secRoles],['currencies',a.secCurrencies],['targetModes',a.secTargetModes]];
   };
-  const uid = prefix => `${prefix}-${crypto.randomUUID()}`;
+  const uid = prefix => `${prefix}-${createId()}`;
   const select = (path, value, options, blank = null) => `<select data-admin-path="${path}">${blank !== null ? `<option value="">${esc(blank)}</option>` : ''}${options.map(o=>`<option value="${esc(o.id)}" ${o.id===value?'selected':''}>${esc(o.name)}</option>`).join('')}</select>`;
   const input = (path, value, type='text', extra='') => `<input data-admin-path="${path}" type="${type}" value="${esc(value ?? '')}" ${extra}>`;
   const check = (path, value) => `<input type="checkbox" data-admin-path="${path}" ${value?'checked':''} aria-label="${esc(ui().admin.ariaEnabled)}">`;
