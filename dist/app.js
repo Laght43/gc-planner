@@ -11,6 +11,7 @@ import { createEquipmentEditor, equipmentText } from './equipment-ui.js';
 import { prepareState } from './migrations.js';
 import { parseBackup, serializeBackup, checkBackupSize } from './backups.js';
 import { createSaveStore, SaveConflictError, SAVE_KEY } from './save-store.js';
+import { withGoldCosts, goldSummary } from './economy.js';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,7 +27,9 @@ const ratio = n => n === null || n === undefined ? '—' : new Intl.NumberFormat
 const date = value => new Date(value).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 const signed = n => n === null ? '—' : `${n > 0 ? '+' : ''}${fmt(n)}`;
 const isCoreUnit = id => CORE_UNIT_IDS.includes(id);
-const analyze = (preset, p) => coreAnalyze(preset, p, null, catalog);
+const analyze = (preset, p) => { const a = coreAnalyze(preset, p, null, catalog); return { ...a, rows: withGoldCosts(a.rows, catalog) }; };
+const fmtGold = n => n === null || n === undefined ? '—' : new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 2 }).format(n);
+const goldLabel = r => `${r.goldEstimate ? '≈ ' : ''}${fmtGold(r.goldCost)}`;
 const options = (items, selected, empty = null) => (empty === null ? '' : `<option value="">${escape(empty)}</option>`) + items.filter(x => x.enabled !== false || x.id === selected).map(x => `<option value="${escape(x.id)}" ${x.id === selected ? 'selected' : ''}>${escape(x.name)}${x.enabled === false ? ui().disabledSuffix : ''}</option>`).join('');
 const promotionControl = (id,value,attrs,label) => { const u=unitById(catalog,id); return supportsPromotion(u) ? `<label>${label}<select ${attrs}>${options(u.promotions,value,ui().notSelected)}</select></label>` : ''; };
 const roleControl = (id,value,attrs,label) => { const u=unitById(catalog,id); return supportsRole(u) ? `<label>${label}<select ${attrs}>${options(catalog.roles,value)}</select></label>` : ''; };
@@ -195,7 +198,7 @@ function coreStatFoot(row, fallbackText) {
   return s.coreTargetReached(fmt(row.target));
 }
 function dashboard() {
-  const s = ui(), p = profile(), preset = active(), a = analyze(preset, p), upgrades = sortUpgrades(a.rows, sort), list = presets();
+  const s = ui(), p = profile(), preset = active(), a = analyze(preset, p), upgrades = sortUpgrades(a.rows, sort), list = presets(), gold = goldSummary(a.rows);
   const castleRow = a.rows.find(r => r.unitId === 'castle');
   const taRow = a.rows.find(r => r.unitId === 'town-archers');
   const allDeckRows = a.rows.filter(r => !isCoreUnit(r.unitId));
@@ -224,8 +227,9 @@ function dashboard() {
       </div>
       <aside class="insights">
         <section class="panel upgrades-panel"><div class="panel-title"><span class="accent-icon">${icon('up')}</span><h2>${s.upgradesTitle}</h2></div><p class="muted">${s.upgradesSub}</p>
-          <label class="sort-label" for="sort-select">${s.sortLabel} <select id="sort-select"><option value="relative" ${sort === 'relative' ? 'selected' : ''}>${s.sortRelative}</option><option value="absolute" ${sort === 'absolute' ? 'selected' : ''}>${s.sortAbsolute}</option><option value="priority" ${sort === 'priority' ? 'selected' : ''}>${s.sortPriority}</option></select></label>
-          ${upgrades.length ? `<ol class="upgrade-list">${upgrades.slice(0, 5).map((r, i) => `<li><span class="rank">${i + 1}</span><div class="upgrade-body"><div><strong>${escape(r.name)}</strong><span class="deficit">+${fmt(r.deficit)}</span></div><small>${fmt(r.current)} <span>→</span> ${fmt(r.target)} <span>·</span> ${s.toTargetPct(Math.round((1 - r.progress) * 100))}</small><div class="progress ${r.status}"><span style="width:${Math.min(100, r.progress * 100)}%"></span></div></div></li>`).join('')}</ol>` : `<div class="empty small">${icon(a.complete ? 'check' : 'edit')}<strong>${a.complete ? s.allTargetsReachedTitle : s.addYourLevelsTitle}</strong><span>${a.complete ? s.allTargetsReachedSub : s.addYourLevelsSub}</span></div>`}
+          <label class="sort-label" for="sort-select">${s.sortLabel} <select id="sort-select"><option value="relative" ${sort === 'relative' ? 'selected' : ''}>${s.sortRelative}</option><option value="absolute" ${sort === 'absolute' ? 'selected' : ''}>${s.sortAbsolute}</option><option value="priority" ${sort === 'priority' ? 'selected' : ''}>${s.sortPriority}</option><option value="gold" ${sort === 'gold' ? 'selected' : ''}>${s.sortGold}</option></select></label>
+          ${gold.units ? `<div class="gold-total"><span>${s.goldTotalLabel}</span><strong>${gold.complete ? `${gold.estimate ? '≈ ' : ''}${fmtGold(gold.total)}` : '—'}</strong>${gold.complete ? '' : `<small>${s.goldTotalIncomplete}</small>`}</div>` : ''}
+          ${upgrades.length ? `<ol class="upgrade-list">${upgrades.slice(0, 5).map((r, i) => `<li><span class="rank">${i + 1}</span><div class="upgrade-body"><div><strong>${escape(r.name)}</strong><span class="deficit">+${fmt(r.deficit)}</span></div><small>${fmt(r.current)} <span>→</span> ${fmt(r.target)} <span>·</span> ${s.toTargetPct(Math.round((1 - r.progress) * 100))}${r.goldCost === null ? '' : ` <span>·</span> ${escape(s.goldCostShort(goldLabel(r)))}`}</small><div class="progress ${r.status}"><span style="width:${Math.min(100, r.progress * 100)}%"></span></div></div></li>`).join('')}</ol>` : `<div class="empty small">${icon(a.complete ? 'check' : 'edit')}<strong>${a.complete ? s.allTargetsReachedTitle : s.addYourLevelsTitle}</strong><span>${a.complete ? s.allTargetsReachedSub : s.addYourLevelsSub}</span></div>`}
           <button class="button full secondary" data-action="edit-active">${icon('sliders')} ${s.btnConfigureTargets} ${icon('arrow')}</button>
         </section>
         <div class="source-strip">${icon('book')}<div><strong>${s.sourceStripTitle}</strong><span>${sourceLinks(preset) || s.customUserPreset}</span></div></div>
@@ -247,14 +251,14 @@ function unitCard(r) {
     ${hasLevel ? `<div class="level-line"><strong>${fmtLevel(r.current, u)}</strong><button class="text-button" data-action="level" data-id="${escape(r.unitId)}" aria-label="${escape(s.editUnitLevelAria(r.name))}">${icon('edit')}</button></div>` : `<div class="level-line"><strong class="muted">${s.levelNotUpgradable}</strong></div>`}
     ${!hasLevel ? `<div class="no-target">${icon('shield')} ${s.unitNoLevelUpgrades}</div><div class="unit-bottom"><span>${s.noLevel}</span><button class="text-button" data-action="details" data-id="${escape(r.unitId)}" aria-label="${escape(s.unitDetailsAria(r.name))}">${icon('info')}</button></div>` : r.mode === 'none' || r.mode === 'optional' ? `<div class="no-target">${icon('shield')} ${r.mode === 'optional' ? s.optionalUnitLabel : s.targetDefinedByBuild}</div><div class="unit-bottom"><span>${s.noNumericTargetSet}</span><button class="text-button" data-action="details" data-id="${escape(r.unitId)}" aria-label="${escape(s.unitDetailsAria(r.name))}">${icon('info')}</button></div>` :
       `<div class="target-line"><span>${s.targetLabel} <b>${fmtLevel(r.target, u)}</b></span><strong>${percentage}</strong></div><div class="progress ${r.status}" role="progressbar" aria-label="${escape(s.progressAria(r.name))}" ${r.progress === null ? '' : `aria-valuenow="${Math.min(100, Math.round(r.progress * 100))}"`} aria-valuemin="0" aria-valuemax="100"><span style="width:${r.progress === null ? 0 : Math.min(100, r.progress * 100)}%"></span></div>
-      <div class="unit-bottom"><span class="${r.status}">${r.deficit === null ? s.enterWaveAndLevel : r.deficit > 0 ? s.deficitToTarget(fmt(r.deficit)) : r.difference > 0 ? s.aboveTargetBy(fmt(r.difference)) : s.targetReachedText}</span><span>${r.mode === 'ratio' ? `× ${ratio(r.value)}` : 'Fixed'}</span></div>`}
+      <div class="unit-bottom"><span class="${r.status}">${r.deficit === null ? s.enterWaveAndLevel : r.deficit > 0 ? s.deficitToTarget(fmt(r.deficit)) : r.difference > 0 ? s.aboveTargetBy(fmt(r.difference)) : s.targetReachedText}</span><span>${r.mode === 'ratio' ? `× ${ratio(r.value)}` : 'Fixed'}</span></div>${r.goldCost > 0 ? `<div class="unit-gold">${escape(s.goldCostShort(goldLabel(r)))}</div>` : ''}`}
     ${supportsEquipment(u) ? `<button class="text-button equipment-link" data-action="open-equipment" data-id="${escape(r.unitId)}">${icon('sword')} ${equipmentText().title} · ${['weapon','accessory'].filter(slot => pEquipment(r.unitId)?.[slot]).length}/2</button>` : ''}
   </article>`;
 }
 const pEquipment = id => profile().equipment?.[id];
 function tableView(rows) {
   const s = ui();
-  return `<div class="table-wrap"><table><thead><tr><th>${s.tableUnit}</th><th>${s.tableCurrent}</th><th>${s.tableTarget}</th><th>${s.tableRatioNow}</th><th>${s.tableDiff}</th><th>${s.tableStatus}</th></tr></thead><tbody>${rows.map(r => { const u = unitById(catalog, r.unitId); return `<tr><th>${supportsLevel(u) ? `<button class="text-button" data-action="level" data-id="${escape(r.unitId)}">${escape(r.name)}</button>` : escape(r.name)}</th><td>${fmtLevel(r.current, u)}</td><td>${fmtLevel(r.target, u)}</td><td>${ratio(r.actualRatio)}</td><td>${signed(r.difference)}</td><td><span class="badge ${r.status}">${!supportsLevel(u) ? s.badgeNoUpgrades : s.statusLabels[r.status]}</span></td></tr>`; }).join('')}</tbody></table></div>`;
+  return `<div class="table-wrap"><table><thead><tr><th>${s.tableUnit}</th><th>${s.tableCurrent}</th><th>${s.tableTarget}</th><th>${s.tableRatioNow}</th><th>${s.tableDiff}</th><th>${s.tableGold}</th><th>${s.tableStatus}</th></tr></thead><tbody>${rows.map(r => { const u = unitById(catalog, r.unitId); return `<tr><th>${supportsLevel(u) ? `<button class="text-button" data-action="level" data-id="${escape(r.unitId)}">${escape(r.name)}</button>` : escape(r.name)}</th><td>${fmtLevel(r.current, u)}</td><td>${fmtLevel(r.target, u)}</td><td>${ratio(r.actualRatio)}</td><td>${signed(r.difference)}</td><td>${r.goldCost === null ? '—' : goldLabel(r)}</td><td><span class="badge ${r.status}">${!supportsLevel(u) ? s.badgeNoUpgrades : s.statusLabels[r.status]}</span></td></tr>`; }).join('')}</tbody></table></div>`;
 }
 function presetPage() {
   if (draft) return editorPage();

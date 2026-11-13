@@ -168,6 +168,10 @@ select option{background:#1c271f;color:#eef3e8}
 .upgrades-panel>.muted{font-size:10px;margin:0 0 17px}
 .sort-label{display:flex;justify-content:space-between;gap:5px;align-items:center;color:#8fa18d;font-size:8px;border-bottom:1px solid #35422e;padding-bottom:13px;margin-bottom:0}
 .sort-label select{font-size:9px;color:#c4d1bd;background:transparent;border:0;max-width:210px;padding:3px}
+.gold-total{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;padding:12px 0;border-bottom:1px solid #35422e;font-size:9px;color:#8fa18d}
+.gold-total strong{font-size:13px;color:var(--accent)}
+.gold-total small{flex-basis:100%;font-size:8px}
+.unit-gold{font-size:9px;color:#91a18e;margin-top:7px}
 .upgrade-list{padding:0;list-style:none;margin:0 0 18px}
 .upgrade-list li{display:flex;gap:10px;padding:16px 0;border-bottom:1px solid #2c3a2b}
 .rank{border:1px solid #3f4c36;background:#2a3625;width:23px;height:24px;display:grid;place-items:center;border-radius:6px;font-size:10px;color:#b6c9a2;flex-shrink:0}

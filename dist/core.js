@@ -123,7 +123,7 @@ export function analyze(preset, profile, dh = null, catalog = null) {
 }
 export function sortUpgrades(rows, mode = 'relative') {
   return rows.filter(e => e.deficit > 0 && !e.promotionMismatch && !e.targetAboveCap).sort((a, b) =>
-    (mode === 'absolute' ? b.deficit - a.deficit : mode === 'priority' ? a.priority - b.priority : a.progress - b.progress) ||
+    (mode === 'gold' ? (a.goldCost ?? Infinity) - (b.goldCost ?? Infinity) : mode === 'absolute' ? b.deficit - a.deficit : mode === 'priority' ? a.priority - b.priority : a.progress - b.progress) ||
     a.priority - b.priority || a.name.localeCompare(b.name));
 }
 export function newProfile() {
