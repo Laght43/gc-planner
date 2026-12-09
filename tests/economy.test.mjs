@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { stepGoldCost, cumulativeGoldCost, rangeGoldCost, isLowLevelEstimate, supportsGoldCost, withGoldCosts, goldSummary } from '../dist/economy.js';
+import { stepGoldCost, cumulativeGoldCost, rangeGoldCost, isLowLevelEstimate, supportsGoldCost, withGoldCosts, goldSummary, parseGold, formatGold, affordableLevel, planBudget } from '../dist/economy.js';
 import { analyze, sortUpgrades, newProfile } from '../dist/core.js';
 import { unitById } from '../dist/catalog.js';
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
@@ -95,4 +95,69 @@ test('a missing level hides the gold total, and low castle levels are marked as 
   assert.equal(low[0].goldEstimate, true);
   assert.equal(goldSummary(low).estimate, true);
   assert.equal(goldSummary(goldRows([entry('zeus', null, 'none')], 100, { zeus: 5 })).units, 0);
+});
+
+test('gold is read the way players write it', () => {
+  for (const [text, value] of [['350M', 350e6], ['1.2b', 1.2e9], ['1,5 млрд', 1.5e9], ['250 000', 250000], ['250\u00a0000', 250000], ['45,88 млрд', 45.88e9],
+    ['1,234,567', 1234567], ['12,500', 12500], ['12.5k', 12500], ['3т', 3e12], ['2 трлн', 2e12], ['750 тис', 750000], ['0', 0], ['7', 7], ['1.5', 2]])
+    assert.equal(parseGold(text), value, text);
+  for (const empty of ['', '   ', null, undefined]) assert.equal(parseGold(empty), null);
+  for (const bad of ['abc', '12x', '-5', '1.2.3k', '5 gold bars', '1e9', '9'.repeat(30)]) assert.equal(Number.isNaN(parseGold(bad)), true, bad);
+  for (const value of [350e6, 1.2e9, 1.5e9, 250000, 12500, 7, 0, 1234567, 45.88e9, 3e12]) assert.equal(parseGold(formatGold(value)), value, String(value));
+  assert.equal(formatGold(350e6), '350M'); assert.equal(formatGold(1234567), '1234567'); assert.equal(formatGold(null), '');
+});
+
+test('affordableLevel finds the last level a budget pays for', () => {
+  assert.equal(affordableLevel(1000, 2000, 'hero', 0), 1000);
+  assert.equal(affordableLevel(1000, 2000, 'hero', 3_000_000 - 1), 1000);
+  assert.equal(affordableLevel(1000, 2000, 'hero', 3_000_000), 1001);
+  assert.equal(affordableLevel(1000, 2000, 'hero', rangeGoldCost(1000, 1500, 'hero')), 1500);
+  assert.equal(affordableLevel(1000, 2000, 'hero', 1e15), 2000);
+});
+
+const budgetRows = () => goldRows([entry('castle', 6000, 'fixed', 1), entry('thor', 6000, 'fixed', 2), entry('zeus', 4200, 'fixed', 3), entry('archer', 3600, 'fixed', 4), entry('white-mage', 21, 'fixed', 5), entry('worm', 0.02, 'ratio', 6)],
+  120_000, { castle: 5700, thor: 5100, zeus: 3550, archer: 3780, 'white-mage': 5 });
+
+test('a budget plan never overspends and reports what is left', () => {
+  const rows = budgetRows();
+  const needed = rangeGoldCost(5700, 6000, 'castle') + rangeGoldCost(5100, 6000, 'hero') + rangeGoldCost(3550, 4200, 'hero');
+  for (const strategy of ['gap', 'priority', 'cheapest']) for (const gold of [0, 1, 5e6, 123_456_789, 2e9, needed - 1, needed, needed * 3]) {
+    const plan = planBudget(rows, gold, strategy);
+    assert.equal(plan.needed, needed);
+    assert.equal(plan.units, 3); // crystals, reached targets and unknown levels are not gold work
+    assert.equal(plan.spent + plan.left, gold, `${strategy} ${gold}`);
+    assert.equal(plan.left >= 0, true, `${strategy} ${gold}`);
+    assert.equal(plan.covered, gold >= needed);
+    for (const item of plan.items) {
+      const row = rows.find(r => r.unitId === item.unitId);
+      assert.equal(item.to > item.from && item.to <= row.target, true);
+      assert.equal(item.cost, rangeGoldCost(item.from, item.to, row.goldKind));
+      assert.equal(item.reachesTarget, item.to === row.target);
+    }
+    // No affordable single step is left unused.
+    const reached = Object.fromEntries(plan.items.map(i => [i.unitId, i.to]));
+    if (strategy === 'gap') for (const row of rows.filter(r => r.goldUnit && r.goldCost > 0)) {
+      const level = reached[row.unitId] ?? row.current;
+      if (level < row.target) assert.equal(stepGoldCost(level, row.goldKind) > plan.left, true, `${row.unitId} ${gold}`);
+    }
+  }
+  assert.deepEqual(planBudget(rows, needed, 'gap').items.map(i => [i.unitId, i.to]).sort(), [['castle', 6000], ['thor', 6000], ['zeus', 4200]]);
+  assert.deepEqual(planBudget(rows, null).items, []);
+});
+
+test('each strategy spends the same gold differently', () => {
+  const rows = budgetRows(), gold = 6e9;
+  const by = strategy => Object.fromEntries(planBudget(rows, gold, strategy).items.map(i => [i.unitId, i]));
+  // Priority: the castle is first in the build and is finished before anything else starts.
+  const priority = by('priority');
+  assert.equal(priority.castle.reachesTarget, true);
+  assert.equal(Object.keys(priority).length <= 2, true);
+  // Cheapest: the castle target costs least here, so it closes first as well; order is by cost.
+  assert.deepEqual(planBudget(rows, gold, 'cheapest').items.map(i => i.unitId)[0], [...rows].filter(r => r.goldCost > 0).sort((a, b) => a.goldCost - b.goldCost)[0].unitId);
+  // Gap: Zeus and Thor (both ~85%) are lifted together before the castle (95%) gets anything.
+  const gap = by('gap');
+  assert.equal(gap.castle, undefined);
+  const share = id => gap[id].to / rows.find(r => r.unitId === id).target;
+  assert.equal(Math.abs(share('thor') - share('zeus')) < 0.001, true);
+  assert.equal(share('thor') < 0.95, true);
 });

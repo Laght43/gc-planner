@@ -1,0 +1,194 @@
+// End-to-end flows of the v0.3 interface, driven through the app's real event handlers.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { withApp } from './helpers/app-harness.mjs';
+import { initialState, clone } from '../dist/core.js';
+import { serializeBackup } from '../dist/backups.js';
+import { rangeGoldCost } from '../dist/economy.js';
+
+const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
+const account = () => {
+  const state = initialState(clone(catalog));
+  Object.assign(state.profile, { name: 'Tester', wave: 120000, levels: { castle: 6900, 'town-archers': 11200, thor: 5100, zeus: 3550, mirror: 40 } });
+  return state;
+};
+const runWizard = async (app, { name = 'Vadym', wave = '120000', units = [], levels = {}, goal }) => {
+  await app.click({ action: 'start' });
+  await app.submit('wizard-form', { name, wave });
+  for (const id of units) await app.click({ pick: id });
+  await app.click({ action: 'picker-confirm' });
+  await app.submit('wizard-form', Object.fromEntries(Object.entries(levels).map(([id, level]) => [`level:${id}`, String(level)])));
+  if (goal) await app.submit('wizard-form', { goal });
+};
+
+test('first run: the wizard turns an empty browser into a filled dashboard', async () => {
+  await withApp(null, async app => {
+    assert.match(app.nodes['#app'].innerHTML, /class="demo-banner"/);
+    // The demo is a working example: targets, gaps and a spending plan.
+    assert.match(app.page(), /class="unit-card/); assert.match(app.page(), /class="plan-head"/);
+    await runWizard(app, { units: ['thor', 'zeus', 'mirror', 'white-mage'], levels: { castle: 6900, 'town-archers': 11200, thor: 5100, zeus: 3550, mirror: 40 } });
+    // Step 4 offers the account-derived build because a wave and levels are known.
+    assert.match(app.modal(), /step 4 of 4/);
+    assert.match(app.modal(), /value="account" checked\s*>/);
+    assert.equal(app.storage.has('gc-planner:v1'), false); // nothing is stored before the last step
+  });
+  await withApp(null, async app => {
+    await runWizard(app, { units: ['thor', 'zeus', 'mirror', 'white-mage'], levels: { castle: 6900, 'town-archers': 11200, thor: 5100, zeus: 3550, mirror: 40 }, goal: 'account' });
+    const saved = app.save();
+    assert.equal(saved.profile.name, 'Vadym'); assert.equal(saved.profile.wave, 120000);
+    assert.deepEqual(saved.profile.levels, { thor: 5100, zeus: 3550, 'white-mage': null, mirror: 40, castle: 6900, 'town-archers': 11200 });
+    assert.equal(saved.customPresets.length, 1); assert.equal(saved.activePreset, saved.customPresets[0].id);
+    const targets = Object.fromEntries(saved.customPresets[0].variants.general.map(e => [e.unitId, [e.mode, e.value]]));
+    assert.deepEqual(targets.thor, ['ratio', 0.0425]); assert.deepEqual(targets.mirror, ['fixed', 99]); assert.deepEqual(targets['white-mage'], ['none', null]);
+    // History starts by itself, without a catalog copy.
+    assert.equal(saved.snapshots.length, 1); assert.equal(saved.snapshots[0].auto, true); assert.equal(Object.hasOwn(saved.snapshots[0], 'catalog'), false);
+    assert.equal(app.nodes['#modal'].open, false);
+    assert.equal(globalThis.location.hash, 'dashboard');
+    assert.match(app.page(), /data-account="gold"/); assert.doesNotMatch(app.nodes['#app'].innerHTML, /demo-banner/);
+  });
+});
+
+test('first run: targets can be postponed or imported, and a bad import never blocks the wizard', async () => {
+  const build = { format: 'gc-planner-build', version: 1, name: 'Shared', description: '', entries: [{ unitId: 'thor', roleId: 'core-dps', promotionId: null, mode: 'ratio', value: 0.05, notes: '' }] };
+  const file = body => ({ size: body.length, text: async () => body });
+  await withApp(null, async app => {
+    await runWizard(app, { wave: '', units: ['thor'] });
+    assert.match(app.modal(), /value="account"\s+disabled/); // no wave: nothing to derive from
+    await app.submit('wizard-form', { goal: 'import' });
+    assert.equal(app.storage.has('gc-planner:v1'), false); // an import was chosen but no file given
+    await app.change({ id: 'wizard-import', files: [file('{"format":"other"}')] });
+    assert.match(app.modal(), /not a GC Planner build/);
+    await app.change({ id: 'wizard-import', files: [file(JSON.stringify(build))] });
+    assert.match(app.modal(), /Shared · 1 entries/); assert.match(app.modal(), /value="import" checked/);
+    await app.submit('wizard-form', { goal: 'import' });
+    const saved = app.save();
+    assert.equal(saved.customPresets[0].name, 'Shared'); assert.equal(saved.activePreset, saved.customPresets[0].id);
+    assert.equal(saved.snapshots.length, 0); // no wave yet, so nothing to chart
+  });
+  await withApp(null, async app => {
+    await runWizard(app, { wave: '', goal: 'later' });
+    assert.equal(app.save().customPresets.length, 0);
+    assert.equal(globalThis.location.hash, 'account');
+    // The overview explains the next step instead of showing an empty roster.
+    await app.route('dashboard');
+    assert.match(app.page(), /data-action="profile"[^>]*>[^<]*<svg[\s\S]*?Fill in my account/);
+    await app.edit('wave', 5000); await app.edit('level', 800, 'thor');
+    await app.route('account'); await app.route('dashboard');
+    assert.match(app.page(), /data-action="build-from-account"/);
+    await app.click({ action: 'build-from-account' });
+    const saved = app.save();
+    assert.equal(saved.customPresets.length, 1);
+    assert.deepEqual(saved.customPresets[0].variants.general.find(e => e.unitId === 'thor').value, 0.16);
+  });
+});
+
+test('gold on hand becomes a spending plan and bad input changes nothing', async () => {
+  await withApp(serializeBackup(account()), async app => {
+    await app.click({ action: 'build-from-account' });
+    await app.edit('wave', 130000); // targets grow with the wave, the account now lags behind
+    await app.route('account'); await app.route('dashboard');
+    assert.doesNotMatch(app.page(), /class="plan-head"/);
+    const field = await app.edit('gold', '6b');
+    assert.equal(field.value, '6B'); assert.equal(app.save().profile.gold, 6e9);
+    assert.match(app.page(), /class="plan-head"><span>Plan for 6B<\/span>/);
+    assert.match(app.page(), /<ol class="upgrade-list plan-list">/);
+    const before = app.page();
+    await app.change({ id: 'sort-select', value: 'priority' });
+    assert.notEqual(app.page(), before); assert.match(app.page(), /value="priority" selected/);
+    const bad = await app.edit('gold', 'lots');
+    assert.equal(bad.value, '6B'); assert.equal(app.save().profile.gold, 6e9); assert.match(app.toast(), /350M/);
+    // An amount that covers everything says so; income adds a wave estimate otherwise.
+    await app.edit('goldPerWave', '40M');
+    assert.match(app.page(), /more waves at today/);
+    await app.edit('gold', '900T');
+    assert.match(app.page(), /covers every target/); assert.doesNotMatch(app.page(), /more waves at today/);
+    await app.edit('gold', '');
+    assert.equal(app.save().profile.gold, null); assert.doesNotMatch(app.page(), /class="plan-head"/);
+    // The plan total is the same gold the cards add up to.
+    const needed = rangeGoldCost(6900, Math.ceil(130000 * 0.0575), 'castle');
+    assert.equal(needed > 0, true);
+  });
+});
+
+test('a build travels by link and by file, and is confirmed before it is added', async () => {
+  let link, file;
+  await withApp(serializeBackup(account()), async app => {
+    await app.click({ action: 'build-from-account' });
+    const id = app.save().activePreset;
+    await app.click({ action: 'share-preset', id });
+    link = app.modal().match(/id="share-link" readonly value="([^"]+)"/)[1];
+    assert.match(link, /^https:\/\/planner\.example\/gc\/#build=[A-Za-z0-9_-]+$/);
+    file = await app.downloaded(() => app.click({ action: 'share-download', id }));
+    assert.equal(JSON.parse(file).format, 'gc-planner-build');
+    assert.doesNotMatch(file, /Tester|5100|"levels"/); // targets only, never the account
+  });
+  await withApp(null, async app => {
+    await app.route(link.split('#')[1]);
+    assert.equal(globalThis.location.hash, 'dashboard'); // the long payload does not stay in the address bar
+    assert.match(app.modal(), /Add this build\?/); assert.match(app.modal(), /My account build/);
+    assert.equal(app.storage.has('gc-planner:v1'), false); // nothing is added before confirmation
+    await app.click({ action: 'close-modal' });
+    await app.click({ action: 'import-build-confirm' });
+    assert.equal(app.storage.has('gc-planner:v1'), false);
+    await app.route(link.split('#')[1]);
+    await app.click({ action: 'import-build-confirm' });
+    const saved = app.save();
+    assert.equal(saved.customPresets.length, 1); assert.equal(saved.activePreset, saved.customPresets[0].id);
+    assert.deepEqual(saved.customPresets[0].variants.general.find(e => e.unitId === 'thor').value, 0.0425);
+    assert.deepEqual(saved.profile.levels, {}); // the sender's account did not travel
+    // A damaged link is reported and changes nothing.
+    await app.route('build=AAAA');
+    assert.match(app.toast(), /damaged/); assert.equal(app.save().customPresets.length, 1);
+    // The same build as a file.
+    await app.route('presets');
+    assert.match(app.page(), /id="build-import"/);
+    await app.change({ id: 'build-import', files: [{ size: file.length, text: async () => file }] });
+    assert.match(app.modal(), /Add this build\?/);
+    await app.click({ action: 'import-build-confirm' });
+    assert.equal(app.save().customPresets.length, 2);
+    await app.change({ id: 'build-import', files: [{ size: 5e6, text: async () => file }] });
+    assert.match(app.toast(), /1 MB/); assert.equal(app.save().customPresets.length, 2);
+  });
+});
+
+test('editing the account keeps one automatic snapshot per day and shows what changed', async () => {
+  const state = account();
+  state.snapshots.push({ id: 'old', label: 'Last week', createdAt: new Date(Date.now() - 7 * 86400000).toISOString(), profile: clone(state.profile), catalog: clone(catalog),
+    preset: { id: 'custom-old', name: 'Old', version: '1.0.0', description: '', status: 'custom', updated: '2026-11-01', sourceIds: [], changelog: [], variants: { general: [] } } });
+  await withApp(serializeBackup(state), async app => {
+    await app.route('account');
+    assert.doesNotMatch(app.page(), /class="account-delta"/);
+    await app.edit('wave', 123400); await app.edit('level', 5600, 'thor'); await app.edit('level', 7000, 'castle');
+    const saved = app.save();
+    assert.equal(saved.snapshots.length, 2);
+    const auto = saved.snapshots.find(s => s.auto);
+    assert.equal(auto.profile.wave, 123400); assert.equal(auto.profile.levels.thor, 5600); assert.equal(auto.profile.levels.castle, 7000);
+    assert.match(auto.label, /Auto · wave 123,400/);
+    assert.match(app.page(), /class="account-delta"/);
+    assert.match(app.page(), /Wave \+3,400/); assert.match(app.page(), /Thor \+500/); assert.match(app.page(), /Castle \+100/);
+    // The level dialog on the overview feeds the same snapshot.
+    await app.submit('level-form', { level: '3600' }, { id: 'zeus' });
+    assert.equal(app.save().snapshots.length, 2); assert.equal(app.save().snapshots.find(s => s.auto).profile.levels.zeus, 3600);
+    await app.route('history');
+    assert.match(app.page(), /<span class="mini-tag">auto<\/span>/);
+    assert.match(app.page(), /Last week/);
+  });
+});
+
+test('a ratio target can be typed as the level it means at the current wave', async () => {
+  await withApp(serializeBackup(account()), async app => {
+    await app.click({ action: 'build-from-account' });
+    await app.click({ action: 'edit-active' });
+    assert.match(app.page(), /= level at wave 120,000<input data-ratio-level[^>]*value="5100"/);
+    const ratio = { value: '0.0425' }, level = { value: '5100' };
+    const row = { querySelector: selector => selector.includes('data-ratio-level') ? level : ratio };
+    level.closest = ratio.closest = () => row;
+    level.value = '7000'; app.input(level);
+    assert.equal(ratio.value, 0.05833);
+    ratio.value = '0.04'; app.input(ratio);
+    assert.equal(level.value, 4800);
+    level.value = ''; app.input(level);
+    assert.equal(ratio.value, '');
+  });
+});

@@ -5,7 +5,7 @@ import { RARITIES, LINE_LIMITS, MAX_IMPORTED_LINES, MAX_EQUIPMENT_LEVEL, EQUIPME
 
 const STRINGS = {
   en: {
-    title: 'Equipment', sub: 'Record weapons, accessories, orbs and their bonuses for each unit.', unit: 'Unit',
+    title: 'Equipment', sub: 'An inventory of what your units wear. It is a record only: targets and the spending plan do not use it yet.', rulesTitle: 'Entry rules and sources', unit: 'Unit',
     weapon: 'Weapon', accessory: 'Accessory', rarity: 'Rarity', level: 'Item level', unknownLevel: 'Not recorded', stat: 'Bonus', value: 'Value',
     addItem: 'Equip item', removeItem: 'Remove item', addLine: '+ Add bonus', removeLine: 'Remove bonus', empty: 'Nothing equipped',
     save: 'Save equipment', cancel: 'Discard changes', choose: 'Select bonus…', saved: 'Equipment saved.',
@@ -21,10 +21,10 @@ const STRINGS = {
     partial: 'You can save a partially recorded item and finish its bonus lines later.', lines: 'Bonus lines',
     normal: 'Normal', legendary: 'Legendary', epic: 'Epic', chain: 'Applies to units using chain attacks.',
     multishot: 'Archer heroes only; does not apply to every archer ability.',
-    active: 'In active build', other: 'Other units', noUnits: 'No equipment units in the catalog.'
+    active: 'In the active build', other: 'Other units', noUnits: 'No equipment units in the catalog.'
   },
   uk: {
-    title: 'Спорядження', sub: 'Зброя, аксесуар, орб та їхні бонуси для кожного юніта.', unit: 'Юніт',
+    title: 'Спорядження', sub: 'Інвентар того, що надіто на ваших юнітів. Це лише облік: цілі та план витрат його поки не враховують.', rulesTitle: 'Правила запису та джерела', unit: 'Юніт',
     weapon: 'Зброя', accessory: 'Аксесуар', rarity: 'Рідкість', level: 'Рівень предмета', unknownLevel: 'Не вказано', stat: 'Бонус', value: 'Значення',
     addItem: 'Додати предмет', removeItem: 'Прибрати предмет', addLine: '+ Додати бонус', removeLine: 'Видалити бонус', empty: 'Нічого не споряджено',
     save: 'Зберегти спорядження', cancel: 'Скасувати зміни', choose: 'Оберіть бонус…', saved: 'Спорядження збережено.',
@@ -110,7 +110,7 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
       <label>${s.rarity}<select name="${slot}:rarity" data-equipment-refresh>${RARITIES.map(r => option(r, r, item.rarity)).join('')}</select></label>
       <label>${s.level} (0–${MAX_EQUIPMENT_LEVEL})<input name="${slot}:level" type="number" min="0" max="${MAX_EQUIPMENT_LEVEL}" step="1" value="${item.level ?? ''}" placeholder="${s.unknownLevel}"></label></div>
       ${item.rarity === 'U' ? `<p class="notice amber-note">${s.uNote}</p>` : ''}
-      <h3>${s.lines} <span class="muted">${item.lines.length}${limit === null ? '' : ` / ${limit}`}</span></h3>
+      <details class="equipment-details" ${item.lines.length ? 'open' : ''}><summary>${s.lines} <span class="muted">${item.lines.length}${limit === null ? '' : ` / ${limit}`}</span></summary>
       <div class="equipment-lines">${item.lines.map((line, i) => {
         const stat = equipmentStat(line.statId);
         return `<div class="equipment-line"><label>${s.stat} ${i + 1}<select name="${slot}:stat:${i}" data-equipment-refresh required>${option('', s.choose, line.statId)}
@@ -121,7 +121,7 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
           ${stat?.applicability ? `<small class="muted equipment-line-help">${s[stat.applicability === 'chain' ? 'chain' : 'multishot']}</small>` : ''}
         </div>`;
       }).join('')}</div>
-      <button type="button" class="button secondary" data-action="equipment-add-line" data-slot="${slot}" ${item.lines.length >= (limit ?? MAX_IMPORTED_LINES) ? 'disabled' : ''}>${s.addLine}</button>
+      <button type="button" class="button secondary" data-action="equipment-add-line" data-slot="${slot}" ${item.lines.length >= (limit ?? MAX_IMPORTED_LINES) ? 'disabled' : ''}>${s.addLine}</button></details>
       ${uniquePanel(slot, item)}
       ${item.legacyLines?.length ? `<details><summary>${s.legacy}</summary>${item.legacyLines.map((line, i) => `<p>${esc(equipmentLabel(equipmentStat(line.statId)))}: ${line.value} ${equipmentUnit(equipmentStat(line.statId))} <button type="button" class="text-button" data-action="equipment-remove-legacy-line" data-slot="${slot}" data-index="${i}">${s.removeLine}</button></p>`).join('')}</details>` : ''}
     </section>`;
@@ -138,7 +138,7 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
         <div class="equipment-grid">${slotPanel('weapon')}${slotPanel('accessory')}</div>
         ${orbEditor.render()}
         <p class="form-error" role="alert">${esc(error)}</p><div class="dialog-actions"><button class="button secondary" type="button" data-action="equipment-discard">${s.cancel}</button><button class="button primary" type="submit">${s.save}</button></div>
-      </form><section class="panel equipment-notes"><p>${s.note}</p><p class="muted">${s.rules}</p><p class="muted">${s.partial}</p><a href="${EQUIPMENT_SOURCE}" target="_blank" rel="noopener noreferrer">${s.source} ↗</a></section>`;
+      </form><details class="hint"><summary><span>ⓘ ${s.rulesTitle}</span></summary><div class="hint-body equipment-notes"><p>${s.note}</p><p class="muted">${s.rules}</p><p class="muted">${s.partial}</p><a href="${EQUIPMENT_SOURCE}" target="_blank" rel="noopener noreferrer">${s.source} ↗</a></div></details>`;
   }
   function action(name, button) {
     if (!name.startsWith('equipment-')) return false;

@@ -24,10 +24,12 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.equal(globalThis.document.documentElement.lang,'en');
     assert.match(nodes['#page-content'].innerHTML,/Your castle\. Your next step\./);
     assert.match(nodes['#app'].innerHTML,/data-lang="en"[^>]*class="selected"/);
-    assert.match(nodes['#app'].innerHTML,/#admin/);
     const navigation=nodes['#app'].innerHTML.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
-    assert.match(navigation,/href="#data"/);
-    assert.equal((nodes['#app'].innerHTML.match(/href="#data"/g)??[]).length,1);
+    for(const id of ['dashboard','account','presets','equipment','history'])assert.match(navigation,new RegExp(`href="#${id}"`));
+    // Reference pages live in the settings menu, not in the main navigation.
+    assert.doesNotMatch(navigation,/href="#(data|admin|sources)"/);
+    const menu=nodes['#app'].innerHTML.match(/<details class="menu">([\s\S]*?)<\/details>/)[1];
+    for(const id of ['sources','data','admin'])assert.match(menu,new RegExp(`href="#${id}"`));
     assert.match(nodes['#page-content'].innerHTML,/CASTLE LEVEL/);assert.match(nodes['#page-content'].innerHTML,/TOWN ARCHERS/);
     assert.doesNotMatch(nodes['#page-content'].innerHTML,/id="dh-select"/);
 
@@ -44,13 +46,31 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.match(nodes['#page-content'].innerHTML,/Your castle\. Your next step\./);
 
     await click({action:'start'});
-    const startForm=nodes['#modal'].innerHTML;
-    assert.match(startForm,/id="start-form"/);assert.doesNotMatch(startForm,/name="level:/);assert.doesNotMatch(startForm,/name="promotion:/);assert.doesNotMatch(startForm,/name="dh"/);
-    await click({action:'close-modal'});
+    // First run: profile -> owned units -> levels -> targets. Nothing is stored before the last step.
+    const wizardSubmit=async fields=>{
+      globalThis.FormData=class{get(k){return fields[k]??null;}};
+      for(const f of handlers.submit??[])await f({target:{id:'wizard-form',querySelector:()=>null},preventDefault(){}});
+      globalThis.FormData=undefined;await tick();
+    };
+    assert.match(nodes['#modal'].innerHTML,/id="wizard-form"/);assert.match(nodes['#modal'].innerHTML,/step 1 of 4/);assert.doesNotMatch(nodes['#modal'].innerHTML,/name="dh"/);
+    await wizardSubmit({name:'My Profile',wave:''});
+    assert.match(nodes['#modal'].innerHTML,/step 2 of 4/);assert.match(nodes['#modal'].innerHTML,/data-pick="thor"/);assert.doesNotMatch(nodes['#modal'].innerHTML,/data-pick="(castle|town-archers|spring-water)"/);
+    await click({action:'picker-confirm'});
+    assert.match(nodes['#modal'].innerHTML,/step 3 of 4/);assert.match(nodes['#modal'].innerHTML,/name="level:castle"/);assert.match(nodes['#modal'].innerHTML,/name="level:town-archers"/);
+    await click({action:'wizard-back'});assert.match(nodes['#modal'].innerHTML,/step 2 of 4/);
+    await click({action:'picker-confirm'});
+    await wizardSubmit({});
+    assert.match(nodes['#modal'].innerHTML,/step 4 of 4/);
+    // Without a wave and levels there is nothing to derive targets from.
+    assert.match(nodes['#modal'].innerHTML,/value="account"\s+disabled/);
+    assert.equal(storage.get('gc-planner:v1'),undefined);
+    await wizardSubmit({goal:'later'});
+    assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.name,'My Profile');
+    assert.equal(nodes['#modal'].open,false);
     await click({action:'profile'});
-    let form=nodes['#modal'].innerHTML;
-    assert.match(form,/name="level:castle"/);assert.match(form,/name="level:town-archers"/);assert.doesNotMatch(form,/name="dh"/);
-    await click({action:'close-modal'});
+    let form=nodes['#page-content'].innerHTML;
+    assert.match(form,/data-account="level" data-id="castle"/);assert.match(form,/data-account="level" data-id="town-archers"/);assert.match(form,/data-account="wave"/);
+    assert.match(nodes['#app'].innerHTML,/href="#account"[^>]*aria-current="page"/);
     await click({action:'edit-active'});
     let editor=nodes['#page-content'].innerHTML;
     assert.match(editor,/data-editor-category="hero"/);assert.match(editor,/data-editor-category="altar"/);
@@ -63,9 +83,11 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     const realFormData=globalThis.FormData;
     const addUnit=async unitId=>{
       await click({action:'add-entry'});
-      globalThis.FormData=class{get(k){return k==='unit'?unitId:null;}};
-      for(const f of handlers.submit??[])await f({target:{id:'entry-form',querySelector:()=>null},preventDefault(){}});
-      globalThis.FormData=realFormData;
+      assert.match(nodes['#modal'].innerHTML,new RegExp(`data-pick="${unitId}"`));
+      await click({pick:unitId});await click({action:'picker-confirm'});
+    };
+    const editAccount=async fields=>{
+      for(const [key,value] of fields){const [account,id]=key.split(':');for(const f of handlers.change??[])await f({target:{dataset:{account,id},value}});}
       await tick();
     };
     await addUnit('thor');
@@ -100,34 +122,49 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     await route('dashboard');
     assert.doesNotMatch(nodes['#page-content'].innerHTML,/Spring Water|Worthless Coin|Power Glove|Cursed Knife/);
     await click({action:'profile'});
-    form=nodes['#modal'].innerHTML;
-    assert.match(form,/<select name="promotion:archer">/);assert.match(form,/<select name="promotion:worm">/);assert.doesNotMatch(form,/name="promotion:(thor|castle|town-archers|edward)"/);
-    assert.doesNotMatch(form,/name="level:(worthless-coin|spring-water)"/);
-    assert.match(form,/name="level:power-glove"/);
-    assert.doesNotMatch(form,/<input[^>]*name="promotion:/);
-    globalThis.FormData=class{get(k){return k==='name'?'My Profile':k==='wave'?'1000':null;}*[Symbol.iterator](){yield['level:dorothy','350'];yield['promotion:dorothy','poison-dorothy'];yield['level:power-glove','10'];yield['level:worm','100'];yield['promotion:worm','death-worm-ii'];yield['level:white-mage','9999'];yield['promotion:white-mage','pure-wizard'];yield['level:necromancer','10000'];yield['level:mirror','99'];yield['level:shield-castle','99'];yield['level:fire-castle-base','99'];yield['level:tree','21'];yield['level:lightning-castle','10000'];yield['level:poison-castle-base','10000'];}};
-    for(const f of handlers.submit??[])await f({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});
-    globalThis.FormData=realFormData;
-    await tick();
-    await click({action:'profile'});
-    form=nodes['#modal'].innerHTML;
-    assert.doesNotMatch(form,/name="level:power-glove"/);
+    form=nodes['#page-content'].innerHTML;
+    // Units of the build are offered for the account; buildings and one-level treasures have nothing to record.
+    assert.match(form,/In your build but not in the account: [^<]*Thor[^<]*Power Glove/);
+    assert.doesNotMatch(form,/In your build but not in the account: [^<]*(Spring Water|Worthless Coin)/);
+    await click({action:'account-add-build'});
+    form=nodes['#page-content'].innerHTML;
+    assert.match(form,/<select data-account="promotion" data-id="archer"/);assert.match(form,/<select data-account="promotion" data-id="worm"/);
+    assert.doesNotMatch(form,/data-account="promotion" data-id="(thor|castle|town-archers|edward)"/);
+    assert.doesNotMatch(form,/data-id="(worthless-coin|spring-water)"/);
+    assert.match(form,/data-account="level" data-id="power-glove"/);
+    await editAccount([['name','My Profile'],['wave','1000'],['level:dorothy','350'],['promotion:dorothy','poison-dorothy'],['level:power-glove','10'],['level:worm','100'],['promotion:worm','death-worm-ii'],['level:white-mage','9999'],['promotion:white-mage','pure-wizard'],['level:necromancer','10000'],['level:mirror','99'],['level:shield-castle','99'],['level:fire-castle-base','99'],['level:tree','21'],['level:lightning-castle','10000'],['level:poison-castle-base','10000']]);
+    form=nodes['#page-content'].innerHTML;
+    assert.match(form,/data-live="row:power-glove"><span class="ready">Max level/);
     assert.match(form,/<option value="death-worm-ii" selected/);
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.promotions.worm,'death-worm-ii');
-    assert.match(form,/name="level:white-mage"[^>]*value="9999"[^>]*max="10000"/);
-    assert.match(form,/name="promotion:white-mage"/);
-    for(const id of ['necromancer','mirror','shield-castle','fire-castle-base','tree'])assert.doesNotMatch(form,new RegExp(`name="(?:level|promotion):${id}"`));
-    assert.doesNotMatch(form,/<strong>Necromancer<\/strong>|<strong>Mirror<\/strong>|<strong>Tree<\/strong>/);
-    assert.match(form,/name="level:lightning-castle"/);
-    assert.doesNotMatch(form,/name="level:poison-castle-base"/);
-    await click({action:'close-modal'});
+    assert.match(form,/data-account="level" data-id="white-mage" value="9999" min="0" max="10000"/);
+    assert.match(form,/data-account="promotion" data-id="white-mage"/);
+    for(const id of ['necromancer','mirror','shield-castle','fire-castle-base','tree'])assert.match(form,new RegExp(`data-live="row:${id}"><span class="ready">Max level`));
+    assert.match(form,/data-account="level" data-id="lightning-castle" value="10000"/);
+    // A unit outside the build can be recorded as well.
+    assert.match(form,/data-live="row:poison-castle-base">not in the build/);
+    // An out-of-range level is rejected and the saved value stays.
+    await editAccount([['level:mirror','100']]);
+    assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.levels.mirror,99);
+    await click({action:'account-step',id:'worm',step:'10'});
+    assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.levels.worm,110);
+    await click({action:'account-step',id:'worm',step:'-10'});
+    // The picker adds units that are not part of any build.
+    await click({action:'account-add'});
+    assert.match(nodes['#modal'].innerHTML,/data-pick="ice-mage"/);assert.doesNotMatch(nodes['#modal'].innerHTML,/data-pick="(thor|castle|spring-water)"/);
+    await click({pick:'ice-mage'});await click({action:'picker-confirm'});
+    assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.levels['ice-mage'],null);
+    assert.match(nodes['#page-content'].innerHTML,/data-account="level" data-id="ice-mage" value=""/);
+    await click({action:'account-remove',id:'ice-mage'});
+    assert.equal(Object.hasOwn(JSON.parse(storage.get('gc-planner:v1')).profile.levels,'ice-mage'),false);
     await click({action:'level',id:'white-mage'});
     assert.match(nodes['#modal'].innerHTML,/name="promotion"/);
     globalThis.FormData=class{get(k){return k==='level'?'10000':k==='promotion'?'pure-wizard':null;}};
     for(const f of handlers.submit??[])await f({target:{id:'level-form',dataset:{id:'white-mage'},querySelector:()=>null},preventDefault(){}});
     globalThis.FormData=realFormData;
-    await click({action:'profile'});
-    assert.doesNotMatch(nodes['#modal'].innerHTML,/name="(?:level|promotion):white-mage"/);
+    await route('dashboard');await route('account');
+    assert.match(nodes['#page-content'].innerHTML,/data-account="level" data-id="white-mage" value="10000"/);
+    assert.match(nodes['#page-content'].innerHTML,/data-live="row:white-mage"><span class="ready">Max level/);
     const cappedSave=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(cappedSave.profile.levels['white-mage'],10000);
     assert.equal(cappedSave.profile.levels.necromancer,10000);
@@ -218,9 +255,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     delete nodes['#equipment-form'];globalThis.FormData=realFormData;
     // Orbs use the same save flow, with level gating and unique ownership.
     assert.match(nodes['#page-content'].innerHTML,/name="orb:id"[^>]*disabled/);
-    globalThis.FormData=class{get(k){return k==='name'?'My Profile':k==='wave'?'1000':null;}*[Symbol.iterator](){yield['level:archer','10000'];yield['level:thor','10000'];}};
-    for(const f of handlers.submit??[])await f({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});
-    globalThis.FormData=realFormData;
+    await editAccount([['level:archer','10000'],['level:thor','10000']]);
     await route('dashboard');await route('equipment');
     for(const f of handlers.change??[])await f({target:{id:'equipment-unit',value:'archer'}});
     nodes['#equipment-form']={};
@@ -292,10 +327,10 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.equal(imported.catalog.units.find(u=>u.id==='white-mage').currencyId,'crystals');
     assert.equal(imported.catalog.units.find(u=>u.id==='mirror').maxLevel,99);
     assert.equal(imported.profile.levels['white-mage'],10000);
-    await click({action:'profile'});
-    assert.doesNotMatch(nodes['#modal'].innerHTML,/name="(?:level|promotion):(?:white-mage|mirror)"/);
-    // Replacing Dorothy with Slinger changes the progress form, while each hero keeps its saved data.
-    await click({action:'close-modal'});
+    await route('account');
+    assert.match(nodes['#page-content'].innerHTML,/data-account="level" data-id="white-mage" value="10000"/);
+    assert.match(nodes['#page-content'].innerHTML,/data-live="row:mirror"><span class="ready">Max level/);
+    // Replacing Dorothy with Slinger changes the build, while each hero keeps its saved account data.
     await click({action:'edit-active'});
     const deck=imported.customPresets.find(p=>p.id===imported.activePreset).variants.general;
     const dorothyIndex=deck.findIndex(e=>e.unitId==='dorothy');assert(dorothyIndex>=0);
@@ -305,23 +340,26 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
       await click({action:'save-preset'});delete nodes['#preset-form'];
     };
     await replaceHero('slinger');
-    await click({action:'profile'});
-    assert.match(nodes['#modal'].innerHTML,/name="level:slinger"/);
-    assert.doesNotMatch(nodes['#modal'].innerHTML,/name="(?:level|promotion):dorothy"|<strong>Dorothy<\/strong>/);
-    assert.match(nodes['#modal'].innerHTML,/name="level:castle"/);
-    assert.match(nodes['#modal'].innerHTML,/name="level:town-archers"/);
-    globalThis.FormData=class{get(k){return k==='name'?'Imported capped account':k==='wave'?'1000':null;}*[Symbol.iterator](){yield['level:slinger','42'];yield['promotion:slinger','fire-slinger'];}};
-    for(const f of handlers.submit??[])await f({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});
-    globalThis.FormData=realFormData;
+    await route('dashboard');await route('account');
+    let account=nodes['#page-content'].innerHTML;
+    assert.match(account,/In your build but not in the account: [^<]*Slinger/);
+    assert.match(account,/data-account="level" data-id="dorothy" value="350"/);
+    assert.match(account,/data-account="level" data-id="castle"/);
+    assert.match(account,/data-account="level" data-id="town-archers"/);
+    await editAccount([['level:slinger','42'],['promotion:slinger','fire-slinger']]);
     const afterReplacement=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(afterReplacement.profile.levels.dorothy,350);
     assert.equal(afterReplacement.profile.promotions.dorothy,'poison-dorothy');
     assert.equal(afterReplacement.profile.levels.slinger,42);
+    assert.equal(afterReplacement.profile.promotions.slinger,'fire-slinger');
     await click({action:'edit-active'});await replaceHero('dorothy');
-    await click({action:'profile'});
-    assert.match(nodes['#modal'].innerHTML,/name="level:dorothy"[^>]*value="350"/);
-    assert.match(nodes['#modal'].innerHTML,/<option value="poison-dorothy" selected/);
-    assert.doesNotMatch(nodes['#modal'].innerHTML,/name="(?:level|promotion):slinger"/);
+    await route('account');
+    account=nodes['#page-content'].innerHTML;
+    assert.match(account,/data-account="level" data-id="dorothy" value="350"/);
+    assert.match(account,/<option value="poison-dorothy" selected/);
+    assert.doesNotMatch(account,/In your build but not in the account/);
+    // Slinger stays recorded in the account although the build no longer uses it.
+    assert.match(account,/data-live="row:slinger">not in the build/);
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.levels.slinger,42);
 
 

@@ -3,7 +3,7 @@ import { ORBS, ORB_MIN_LEVEL, orbById, orbLabel, supportsOrb, needsOrbUnlock } f
 
 const STRINGS = {
   en: {
-    title: 'Orb', none: 'No orb', level: 'Unit level', locked: 'Requires unit level 10,000. Record the unit level in Update progress first.',
+    title: 'Orb', none: 'No orb', level: 'Unit level', locked: 'Requires unit level 10,000. Record the unit level on the Account page first.',
     unavailable: 'This unit has no orb slot.', unlock: 'I have activated this unit’s orb slot in the skill tree',
     unique: 'Each orb exists once. Unequipping keeps its recorded bonuses so you can give it to another unit.',
     grey: 'Grey — unit bonuses', red: 'Red — orb abilities', green: 'Green — global skill levels',
@@ -14,13 +14,13 @@ const STRINGS = {
     incomplete: 'Orbs with unverified roll ranges are disabled until the ranges are confirmed.'
   },
   uk: {
-    title: 'Орб', none: 'Без орба', level: 'Рівень юніта', locked: 'Потрібен рівень юніта 10 000. Спочатку вкажіть його в «Оновити прогрес».',
+    title: 'Орб', none: 'Без орба', level: 'Рівень юніта', locked: 'Потрібен рівень юніта 10 000. Спочатку вкажіть його на сторінці «Акаунт».',
     unavailable: 'Цей юніт не має слота орба.', unlock: 'Я відкрив слот орба цього юніта в дереві навичок',
     unique: 'Кожен орб є в одному екземплярі. Після зняття його бонуси зберігаються, щоб надягнути його на іншого юніта.',
     grey: 'Сірі — бонуси юніта', red: 'Червоні — вміння орба', green: 'Зелені — загальні рівні вмінь',
     value: 'Бонус', range: 'Дозволений діапазон', owned: 'Надітий на', pending: 'діапазон не підтверджено', source: 'Ігрові описи у відеогайді',
     restriction: 'Потрібна стихія', physical: 'Фізична', cold: 'Лід', lightning: 'Блискавка', fire: 'Вогонь', poison: 'Отрута',
-    compatibility: 'Звіряйте колір і стихію орба з юнітом у грі. Повна сумісність із кожною гілкою promotion поки не змодельована.',
+    compatibility: 'Звіряйте колір і стихію орба з юнітом у грі. Повна сумісність із кожною гілкою підвищення поки не змодельована.',
     cooldown: 'Базова перезарядка вміння: 10 секунд. Модифікатори перезарядки не розраховуються.',
     incomplete: 'Орби з непідтвердженими діапазонами недоступні до їх перевірки.'
   }

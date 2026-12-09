@@ -1,0 +1,75 @@
+import { ui } from './i18n.js';
+import { unitById, minLevel, levelLimit } from './catalog.js';
+import { numberValue } from './core.js';
+
+// First-run wizard: profile -> owned units -> levels -> targets. Nothing is saved
+// until the last step, so closing the dialog leaves the browser save untouched.
+export const WIZARD_STEPS = ['profile', 'units', 'levels', 'targets'];
+
+export function createOnboarding({ getCatalog, escape: esc, icon, avatar }) {
+  let data = null;
+  const index = () => WIZARD_STEPS.indexOf(data.step);
+  const progress = () => `<div class="wizard-progress" role="progressbar" aria-valuemin="1" aria-valuemax="${WIZARD_STEPS.length}" aria-valuenow="${index() + 1}">${WIZARD_STEPS.map((_, i) => `<span class="${i <= index() ? 'done' : ''}"></span>`).join('')}</div>`;
+  const actions = (primary, back = true) => `<p class="form-error" role="alert"></p><div class="dialog-actions">${back ? `<button type="button" class="button secondary" data-action="wizard-back">${ui().btnBack}</button>` : `<button type="button" class="button secondary" data-action="close-modal">${ui().btnCancel}</button>`}<button class="button primary" type="submit">${primary}</button></div>`;
+  const hasLevels = () => Object.values(data.levels).some(level => level > 0);
+  const canDerive = () => data.wave !== null && hasLevels();
+  const levelField = (id, label, unit, lead = '') => `<label class="wizard-level">${lead}<span>${esc(label)}</span><input name="level:${esc(id)}" type="number" inputmode="numeric" min="${minLevel(unit)}" max="${levelLimit(unit)}" step="1" value="${data.levels[id] ?? ''}" placeholder="${esc(ui().accountLevelPlaceholder)}"></label>`;
+
+  function body() {
+    const s = ui(), catalog = getCatalog();
+    if (data.step === 'profile') return `<form id="wizard-form">${progress()}<p class="muted">${s.wizardProfileBody}</p>
+      <div class="form-grid"><label>${s.fieldProfileName}<input name="name" value="${esc(data.name)}" maxlength="100" required autofocus></label>
+      <label>${s.fieldCurrentWave}<input name="wave" type="number" inputmode="numeric" min="1" max="1000000000" step="1" value="${data.wave ?? ''}" placeholder="${esc(s.placeholderLater)}"></label></div>
+      ${actions(`${s.btnNext} ${icon('arrow')}`, false)}</form>`;
+    if (data.step === 'levels') return `<form id="wizard-form">${progress()}<p class="muted">${s.wizardLevelsBody}</p>
+      <div class="wizard-levels">${['castle', 'town-archers'].map(id => { const unit = unitById(catalog, id); return unit ? levelField(id, unit.name, unit, avatar(unit)) : ''; }).join('')}
+      ${data.units.map(id => { const unit = unitById(catalog, id); return unit ? levelField(id, unit.name, unit, avatar(unit)) : ''; }).join('')}</div>
+      ${actions(`${s.btnNext} ${icon('arrow')}`)}</form>`;
+    const derive = canDerive();
+    if (!derive && data.goal === 'account') data.goal = 'later';
+    const choice = (value, title, text, extra = '', disabled = false) => `<label class="choice ${disabled ? 'disabled' : ''}"><input type="radio" name="goal" value="${value}" ${data.goal === value ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span><strong>${title}</strong><small>${text}</small>${extra}</span></label>`;
+    return `<form id="wizard-form">${progress()}<p class="muted">${s.wizardTargetsBody}</p>
+      <div class="choices">${choice('account', s.wizardGoalAccount, derive ? s.wizardGoalAccountText : s.wizardGoalAccountNeeds, '', !derive)}
+      ${choice('import', s.wizardGoalImport, s.wizardGoalImportText, `<span class="choice-extra"><span class="button secondary file-button">${icon('upload')} ${s.btnChooseBuildFile}<input type="file" id="wizard-import" accept=".json,application/json"></span>${data.imported ? `<b class="accent-text">${esc(s.wizardImported(data.imported.name, data.imported.entries.length))}</b>` : ''}${data.importError ? `<b class="form-error">${esc(data.importError)}</b>` : ''}</span>`)}
+      ${choice('later', s.wizardGoalLater, s.wizardGoalLaterText)}</div>
+      ${actions(`${icon('check')} ${s.btnFinish}`)}</form>`;
+  }
+  return {
+    isOpen: () => data !== null,
+    start(profile) { data = { step: 'profile', name: profile.name, wave: profile.wave ?? null, units: [], levels: {}, goal: 'account', imported: null, importError: '' }; },
+    close() { data = null; },
+    data: () => data,
+    step: () => data?.step ?? null,
+    title: () => `${ui().wizardTitle} · ${ui().wizardStep(index() + 1, WIZARD_STEPS.length)}`,
+    progress, body,
+    back() { if (data && index() > 0) data.step = WIZARD_STEPS[index() - 1]; },
+    setUnits(ids) { data.units = [...ids]; data.step = 'levels'; },
+    setImported(build, error = '') { data.imported = build; data.importError = error; if (build) data.goal = 'import'; },
+    /** Reads the current step's form. Returns true when the wizard is complete. Throws a message for the form. */
+    submit(form) {
+      const s = ui(), catalog = getCatalog();
+      if (data.step === 'profile') {
+        const name = String(form.get('name') ?? '').trim();
+        if (!name) throw new Error(s.errProfileName);
+        data.name = name.slice(0, 100);
+        data.wave = numberValue(form.get('wave'), { nullable: true, min: 1 });
+        data.step = 'units';
+        return false;
+      }
+      if (data.step === 'levels') {
+        for (const id of ['castle', 'town-archers', ...data.units]) {
+          const unit = unitById(catalog, id);
+          if (unit) data.levels[id] = numberValue(form.get(`level:${id}`), { nullable: true, min: minLevel(unit), max: levelLimit(unit) });
+        }
+        data.step = 'targets';
+        return false;
+      }
+      const goal = form.get('goal') ?? data.goal;
+      if (!['account', 'import', 'later'].includes(goal)) throw new Error(s.wizardPickGoal);
+      if (goal === 'account' && !canDerive()) throw new Error(s.wizardGoalAccountNeeds);
+      if (goal === 'import' && !data.imported) throw new Error(s.wizardImportFirst);
+      data.goal = goal;
+      return true;
+    }
+  };
+}

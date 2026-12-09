@@ -85,12 +85,26 @@ export function entriesFor(preset, dh = null) {
   const specific = Object.hasOwn(preset.variants, String(dh));
   return { entries: preset.variants[String(dh)] ?? preset.variants.general ?? [], specific };
 }
+/** Target level of a ratio goal: the product rounded up, tolerant of floating-point noise. */
+export function ratioTarget(wave, ratio) {
+  const raw = wave * ratio;
+  return Math.ceil(raw - Number.EPSILON * Math.max(1, raw) * 4);
+}
+/** Shortest ratio whose target at `wave` is exactly `level`; null when the level cannot be expressed as a valid ratio. */
+export function ratioForLevel(level, wave) {
+  if (!Number.isInteger(level) || !Number.isInteger(wave) || level < 1 || wave < 1) return null;
+  for (let digits = 2; digits <= 12; digits++) {
+    const scale = 10 ** digits;
+    for (const round of [Math.round, Math.floor]) {
+      const ratio = round(level / wave * scale) / scale;
+      if (ratio >= 0.000001 && ratio <= 100 && ratioTarget(wave, ratio) === level) return ratio;
+    }
+  }
+  return null;
+}
 export function evaluate(entry, profile) {
   let target = null;
-  if (entry.mode === 'ratio' && profile.wave > 0) {
-    const raw = profile.wave * entry.value;
-    target = Math.ceil(raw - Number.EPSILON * Math.max(1, raw) * 4);
-  }
+  if (entry.mode === 'ratio' && profile.wave > 0) target = ratioTarget(profile.wave, entry.value);
   if (entry.mode === 'fixed') target = entry.value;
   const current = Object.hasOwn(profile.levels, entry.unitId) ? profile.levels[entry.unitId] : null;
   const progress = current !== null && target > 0 ? current / target : null;
@@ -121,6 +135,11 @@ export function analyze(preset, profile, dh = null, catalog = null) {
   const readiness = complete ? known.reduce((sum, e) => sum + Math.min(1, e.progress), 0) / known.length * 100 : null;
   return { rows, readiness, complete, known: known.length, total: targeted.length, specific };
 }
+/** Units recorded in the account: a level entry (even an unknown one) or a chosen promotion. Castle and Town Archers are implicit. */
+export function ownedUnitIds(profile, catalog) {
+  const ids = new Set([...Object.keys(profile.levels ?? {}), ...Object.keys(profile.promotions ?? {})]);
+  return catalog.units.filter(u => ids.has(u.id) && !CORE_UNIT_IDS.includes(u.id)).map(u => u.id);
+}
 export function sortUpgrades(rows, mode = 'relative') {
   return rows.filter(e => e.deficit > 0 && !e.promotionMismatch && !e.targetAboveCap).sort((a, b) =>
     (mode === 'gold' ? (a.goldCost ?? Infinity) - (b.goldCost ?? Infinity) : mode === 'absolute' ? b.deficit - a.deficit : mode === 'priority' ? a.priority - b.priority : a.progress - b.progress) ||
@@ -133,7 +152,7 @@ export function initialState(catalog = null) {
   return { schemaVersion: SCHEMA_VERSION, catalog, profile: newProfile(), activePreset: null, customPresets: [], snapshots: [], updatedAt: null };
 }
 export function demoProfile() {
-  return { name: ui().demoProfileName, wave: 120000, promotions: {archer:'dark-lightning-archer',assassin:'dark-assassin','white-mage':'pure-wizard'},
+  return { name: ui().demoProfileName, wave: 120000, gold: 2_000_000_000, promotions: {archer:'dark-lightning-archer',assassin:'dark-assassin','white-mage':'pure-wizard'},
     levels: { 'town-archers': 11200, thor: 5100, zeus: 3550, archer: 3780, castle: 6900, 'dark-skeleton': 31, assassin: 51, 'white-mage': 21 } };
 }
 export function validateProfile(profile, catalog = null) {
@@ -154,9 +173,60 @@ export function validateProfile(profile, catalog = null) {
     if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || typeof promotion !== 'string' || promotion.length > 100) throw new Error(msg('Invalid promotion.', 'Некоректний promotion.'));
     if(catalog && (!supportsPromotion(unitById(catalog,id)) || !promotionById(unitById(catalog,id),promotion))) throw new Error(msg(`Promotion ${promotion} does not belong to unit ${id}.`, `Promotion ${promotion} не належить юніту ${id}.`));
   }
+  // Optional planning inputs; absent in saves made before v0.3.
+  for (const key of ['gold', 'goldPerWave']) if (profile[key] !== undefined && profile[key] !== null) {
+    if (typeof profile[key] !== 'number') throw new Error(msg('Gold must be a number.', 'Золото має бути числом.'));
+    numberValue(profile[key], { min: 0, max: 1e18 });
+  }
   validateEquipment(profile.equipment, catalog);
   validateOrbState(profile, catalog);
   return profile;
+}
+const DAY_MS = 86400000;
+const sameLocalDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const sameProgress = (a, b) => a.wave === b.wave && JSON.stringify([a.levels, a.promotions]) === JSON.stringify([b.levels, b.promotions]);
+const latestSnapshot = snapshots => snapshots.reduce((latest, s) => !latest || Date.parse(s.createdAt) > Date.parse(latest.createdAt) ? s : latest, null);
+/** Automatic snapshots older than `keepDays` are reduced to the last one of each week; manual snapshots are never touched. */
+export function thinSnapshots(snapshots, now = new Date(), keepDays = 60) {
+  const cutoff = now.getTime() - keepDays * DAY_MS, weekly = new Map();
+  for (const s of snapshots) {
+    const time = Date.parse(s.createdAt);
+    if (!s.auto || time >= cutoff) continue;
+    const week = Math.floor(time / (7 * DAY_MS));
+    if (!weekly.has(week) || Date.parse(weekly.get(week).createdAt) < time) weekly.set(week, s);
+  }
+  const kept = new Set(weekly.values());
+  return snapshots.filter(s => !s.auto || Date.parse(s.createdAt) >= cutoff || kept.has(s));
+}
+/**
+ * History without manual work: one automatic snapshot per calendar day, rewritten while
+ * the player keeps editing that day so it ends up holding the day's final state.
+ * It stores no catalog copy (the largest part of a manual snapshot), so years of daily
+ * history stay small. Returns 'created', 'updated' or null when nothing was recorded.
+ */
+export function recordAutoSnapshot(state, { preset, label, id, now = new Date() }) {
+  const profile = state.profile;
+  if (profile.wave === null || profile.wave === undefined) return null;
+  const latest = latestSnapshot(state.snapshots);
+  if (latest?.auto && sameLocalDay(new Date(latest.createdAt), now)) {
+    Object.assign(latest, { label, createdAt: now.toISOString(), profile: clone(profile), preset: clone(preset) });
+    return 'updated';
+  }
+  if (latest && sameProgress(latest.profile, profile)) return null;
+  state.snapshots = thinSnapshots(state.snapshots, now);
+  if (state.snapshots.length >= 1000) return null;
+  state.snapshots.push({ id, label, createdAt: now.toISOString(), auto: true, profile: clone(profile), preset: clone(preset) });
+  return 'created';
+}
+/** What changed since the last snapshot that is not today's rolling one: wave and every level that moved. */
+export function progressSince(snapshots, profile, now = new Date()) {
+  const base = [...snapshots].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .find(s => !(s.auto && sameLocalDay(new Date(s.createdAt), now)));
+  if (!base) return null;
+  const units = Object.keys(profile.levels).map(id => ({ id, from: base.profile.levels[id] ?? null, to: profile.levels[id] ?? null }))
+    .filter(u => u.from !== null && u.to !== null && u.to !== u.from).map(u => ({ ...u, delta: u.to - u.from }));
+  const wave = base.profile.wave !== null && profile.wave !== null && profile.wave !== base.profile.wave ? profile.wave - base.profile.wave : null;
+  return { since: base.createdAt, label: base.label, wave, units };
 }
 // Remove the retired account-wide setting; Devil Horn remains in profile.levels.
 export function migrateGlobalDh(state) {

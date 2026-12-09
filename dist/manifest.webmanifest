@@ -1,0 +1,16 @@
+{
+  "name": "GC Planner",
+  "short_name": "GC Planner",
+  "description": "Track your Grow Castle account, set build targets and plan your next upgrade. Works offline; data stays in this browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101614",
+  "theme_color": "#101816",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

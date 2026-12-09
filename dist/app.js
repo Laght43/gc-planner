@@ -1,6 +1,11 @@
 import { createId } from './ids.js';
 import { clone, initialState, demoProfile, newProfile, validateState, validatePreset, validateProfile, numberValue,
-  analyze as coreAnalyze, sortUpgrades, compareSnapshots, entriesFor, CORE_UNIT_IDS, ensureCoreEntries } from './core.js';
+  analyze as coreAnalyze, sortUpgrades, compareSnapshots, entriesFor, CORE_UNIT_IDS, ensureCoreEntries, ownedUnitIds,
+  ratioTarget, ratioForLevel, recordAutoSnapshot, thinSnapshots, progressSince } from './core.js';
+import { createAccountPage, isTrackable } from './account-ui.js';
+import { createPicker } from './picker-ui.js';
+import { createOnboarding } from './onboarding-ui.js';
+import { exportBuild, importBuild, encodeBuildLink, decodeBuildLink, buildFromAccount, BUILD_LINK_PREFIX } from './build-share.js';
 
 import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, supportsLevel, slotUsage, validateDeck, minLevel, levelLimit } from './catalog.js';
 import { createAdmin } from './admin.js';
@@ -11,7 +16,7 @@ import { createEquipmentEditor, equipmentText } from './equipment-ui.js';
 import { prepareState } from './migrations.js';
 import { parseBackup, serializeBackup, checkBackupSize } from './backups.js';
 import { createSaveStore, SaveConflictError, SAVE_KEY } from './save-store.js';
-import { withGoldCosts, goldSummary } from './economy.js';
+import { withGoldCosts, goldSummary, planBudget, parseGold, formatGold } from './economy.js';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,8 +65,20 @@ const icons = {
   trash: '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>',
   copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/>',
   list: '<path d="M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01"/>',
-  save: '<path d="M4 3h13l4 4v14H3V3h1ZM7 3v6h9V3M7 21v-8h10v8"/>'
+  save: '<path d="M4 3h13l4 4v14H3V3h1ZM7 3v6h9V3M7 21v-8h10v8"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
+  flag: '<path d="M5 21V4m0 0h12l-2.5 4 2.5 4H5"/>',
+  coins: '<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
+  link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  minus: '<path d="M5 12h14"/>'
 };
+// Routes shown in the main navigation and those tucked into the settings menu.
+const MAIN_ROUTES = ['dashboard', 'account', 'presets', 'equipment', 'history'];
+const SETTINGS_ROUTES = ['sources', 'data', 'admin'];
+const ROUTES = [...MAIN_ROUTES, ...SETTINGS_ROUTES];
+// Secondary explanations stay one tap away instead of taking permanent space.
+const hint = (label, body) => `<details class="hint"><summary>${icon('info')}<span>${label}</span></summary><div class="hint-body">${body}</div></details>`;
 const icon = (name, extra = '') => `<svg class="icon ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? icons.target}</svg>`;
 const KEY = SAVE_KEY;
 const saveStore = createSaveStore({
@@ -69,6 +86,8 @@ const saveStore = createSaveStore({
   locks: window.navigator?.locks, indexedDB: window.indexedDB
 });
 let backupPending = false, saveConflict = false, saveInProgress = false;
+// Inline account edits are written in the background: `quietSave` is the running chain, `quietAgain` asks it for one more pass.
+let quietSave = null, quietAgain = false, dialogTitle = '', pendingBuild = null;
 let builtins, units, sources, state, catalog, defaultCatalog, admin, demo = false, page = 'dashboard', view = 'cards', filter = 'all', sort = 'relative';
 let storageError = '', corrupt = null, draft = null, draftKey = 'general', editorCategory = 'all', dragIndex = null, compareA = '', compareB = '', toastTimer;
 const equipmentEditor = createEquipmentEditor({
@@ -84,11 +103,25 @@ const equipmentEditor = createEquipmentEditor({
     state.profile = next;
   }
 });
+const picker = createPicker({ getCatalog: () => catalog, escape, icon, toast: message => toast(message) });
+const accountPage = createAccountPage({
+  getCatalog: () => catalog,
+  getProfile: () => profile(),
+  getRows: () => analyze(active(), profile()).rows,
+  getDelta: () => accountDelta(),
+  escape, icon, fmt, fmtLevel, options,
+  avatar: unit => avatar({ unitId: unit.id }),
+  heading: (...args) => heading(...args)
+});
+const onboarding = createOnboarding({ getCatalog: () => catalog, escape, icon, avatar: unit => avatar({ unitId: unit.id }) });
+const today = () => new Date().toISOString().slice(0, 10);
 const presets = () => [...builtins, ...state.customPresets];
 const emptyPreset = () => ({ id: 'empty-preset', name: ui().defaultPresetName, version: '1.0.0', description: '', status: 'custom', updated: new Date().toISOString().slice(0, 10), sourceIds: [], changelog: [], variants: { general: ensureCoreEntries([], catalog) } });
+// The demo shows a working example: targets derived from the demo account at an earlier wave, so there are gaps to plan for.
+const demoBuild = () => buildFromAccount({ ...demoProfile(), wave: 110000 }, catalog, { id: 'demo-build', name: ui().demoBuildName, today: today() }).preset;
 const active = () => {
   const list = presets();
-  const p = list.find(p => p.id === state.activePreset) ?? list[0] ?? emptyPreset();
+  const p = list.find(p => p.id === state.activePreset) ?? list[0] ?? (demo ? demoBuild() : emptyPreset());
   return { ...p, variants: { ...p.variants, general: ensureCoreEntries(p.variants.general ?? Object.values(p.variants)[0] ?? [], catalog) } };
 };
 const profile = () => demo ? demoProfile() : state.profile;
@@ -96,6 +129,8 @@ const avatar = row => {
   const u = units.find(u => u.id === row.unitId) ?? { icon: 'target', color: 'teal' };
   return `<span class="avatar ${u.color}">${icon(u.icon)}</span>`;
 };
+const go = id => { page = id; location.hash = id; render(); window.scrollTo(0, 0); };
+const lockUi = locked => { for (const sel of ['#page-content', '#modal']) { const el = $(sel); if (locked) el?.setAttribute?.('inert', ''); else el?.removeAttribute?.('inert'); } };
 function syncDocumentMeta() {
   const s = ui(), lang = getLang();
   if (document.documentElement) document.documentElement.lang = lang;
@@ -123,53 +158,64 @@ function toast(message) {
   $('#toast').textContent = message; $('#toast').classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 4500);
 }
-async function persist(candidate = state, { allowRecovery = false } = {}) {
+// Writes never overlap: a dialog save waits for a running inline save, and
+// inline saves coalesce. `quiet` keeps the page interactive and the state
+// object in place, so edits typed while the write is in flight are not lost.
+async function persist(candidate = state, { allowRecovery = false, quiet = false } = {}) {
   const s = ui();
   if(saveInProgress) throw new Error(s.toastSaveInProgress);
-  if (corrupt !== null && !allowRecovery) { storageError = s.toastCorruptBlock; return false; }
+  if (!quiet) { saveInProgress = true; lockUi(true); }
   let validated = false;
-  saveInProgress = true;
-  $('#page-content')?.setAttribute?.('inert', '');
-  $('#modal')?.setAttribute?.('inert', '');
   try {
+    if (!quiet && quietSave) await quietSave;
+    if (corrupt !== null && !allowRecovery) { storageError = s.toastCorruptBlock; return false; }
     validateState(candidate, builtins);
     validated = true;
-    state = await saveStore.write(candidate, { backupOriginal: backupPending });
-    catalog = state.catalog; units = catalog.units;
+    const written = await saveStore.write(candidate, { backupOriginal: backupPending });
+    if (quiet) { state.updatedAt = written.updatedAt; state.saveRevision = written.saveRevision; }
+    else { state = written; catalog = state.catalog; units = catalog.units; }
     storageError = ''; saveConflict = false; backupPending = false;
     return true;
   } catch (err) {
-    if(validated){state=candidate;catalog=state.catalog;units=catalog.units;}
+    if(validated && !quiet){state=candidate;catalog=state.catalog;units=catalog.units;}
     if (err instanceof SaveConflictError) saveConflict = true;
     storageError = saveConflict ? s.saveConflictBody : s.toastSaveFailed(err.message);
     toast(storageError); return false;
   } finally {
-    saveInProgress=false;
-    $('#page-content')?.removeAttribute?.('inert');
-    $('#modal')?.removeAttribute?.('inert');
+    if (!quiet) { saveInProgress = false; lockUi(false); }
   }
+}
+function persistQuiet() {
+  if (quietSave) { quietAgain = true; return quietSave; }
+  quietSave = (async () => {
+    do { quietAgain = false; await persist(state, { quiet: true }); } while (quietAgain);
+  })().catch(err => toast(err.message)).finally(() => { quietSave = null; });
+  return quietSave;
 }
 function shell() {
   const s = ui(), lang = getLang();
-  const nav = [['dashboard', 'grid', s.navDashboard], ['presets', 'sliders', s.navPresets], ['equipment', 'sword', equipmentText().title], ['history', 'clock', s.navHistory], ['sources', 'book', s.navSources], ['admin', 'sliders', s.navAdmin], ['data', 'download', s.navData]];
-  const breadcrumbs = { dashboard: s.breadcrumbDashboard, presets: s.breadcrumbPresets, history: s.breadcrumbHistory, sources: s.breadcrumbSources, data: s.breadcrumbData, admin: s.breadcrumbAdmin };
+  const navMeta = { dashboard: ['grid', s.navDashboard], account: ['user', s.navAccount], presets: ['sliders', s.navPresets], equipment: ['sword', equipmentText().title, s.navEquipmentShort], history: ['clock', s.navHistory],
+    sources: ['book', s.navSources], data: ['download', s.navData], admin: ['sliders', s.navAdmin] };
+  const titles = { dashboard: s.breadcrumbDashboard, account: s.breadcrumbAccount, presets: s.breadcrumbPresets, equipment: equipmentText().title, history: s.breadcrumbHistory, sources: s.breadcrumbSources, data: s.breadcrumbData, admin: s.breadcrumbAdmin };
+  const current = id => page === id ? 'aria-current="page"' : '';
   $('#app').innerHTML = `
     <aside class="sidebar">
       <a class="brand" href="#dashboard">${icon('castle')}<span>GC <b>PLANNER</b><small>GROW. TRACK. PROGRESS.</small></span></a>
       <div class="nav-label">${s.navSpace}</div>
-      <nav aria-label="${escape(s.navAria)}">${nav.map(([id, i, name]) => `<a href="#${id}" class="nav-item ${page === id ? 'active' : ''}" ${page === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${name}</span>${id === 'history' && state.snapshots.length ? `<small>${state.snapshots.length}</small>` : ''}</a>`).join('')}</nav>
+      <nav aria-label="${escape(s.navAria)}">${MAIN_ROUTES.map(id => { const [i, name, short] = navMeta[id]; return `<a href="#${id}" class="nav-item ${page === id ? 'active' : ''}" ${current(id)}>${icon(i)}<span class="${short ? 'nav-long' : ''}">${name}</span>${short ? `<span class="nav-short" aria-hidden="true">${short}</span>` : ''}${id === 'history' && state.snapshots.length ? `<small>${state.snapshots.length}</small>` : ''}</a>`; }).join('')}</nav>
       <div class="sidebar-bottom"><div class="local-note">${icon('shield')}<strong>${s.localNoteTitle}</strong><p>${s.localNoteSub}</p></div>
-      <div class="sidebar-footer"><span class="dot"></span> ${s.fanProject} <span>v0.2</span></div></div>
+      <div class="sidebar-footer"><span class="dot"></span> ${s.fanProject} <span>v0.3</span></div></div>
     </aside>
     <div class="workspace">
-      <header class="topbar"><span class="breadcrumb">${s.breadcrumbSpace} <span>/</span> <b>${page === 'equipment' ? equipmentText().title : breadcrumbs[page]}</b></span>
+      <header class="topbar"><a class="topbar-brand" href="#dashboard" aria-label="GC Planner">${icon('castle')}</a><span class="breadcrumb"><span class="crumb-root">${s.breadcrumbSpace}</span><span class="crumb-sep">/</span><b>${titles[page]}</b></span>
         <div class="topbar-right">
           <div class="lang-switch" role="group" aria-label="${escape(s.langLabel)}">
             <button type="button" data-lang="en" class="${lang === 'en' ? 'selected' : ''}" aria-pressed="${lang === 'en'}">EN</button>
             <button type="button" data-lang="uk" class="${lang === 'uk' ? 'selected' : ''}" aria-pressed="${lang === 'uk'}">UA</button>
           </div>
-          <span class="save-status ${storageError ? 'warn' : ''}">${icon(storageError ? 'info' : 'check')}${demo ? s.statusDemo : storageError ? s.statusUnsaved : s.statusSaved}</span>
-          <button class="profile-chip" data-action="profile"><span>${escape(profile().name.slice(0, 1) || 'G')}</span><b>${escape(profile().name)}</b></button>
+          <span class="save-status ${storageError ? 'warn' : ''}" data-live="save-status">${saveStatusHtml()}</span>
+          <details class="menu"><summary class="icon-button ${SETTINGS_ROUTES.includes(page) ? 'active' : ''}" aria-label="${escape(s.settingsAria)}">${icon('gear')}</summary><div class="menu-list">${SETTINGS_ROUTES.map(id => `<a href="#${id}" class="${page === id ? 'active' : ''}" ${current(id)}>${icon(navMeta[id][0])}<span>${navMeta[id][1]}</span></a>`).join('')}</div></details>
+          <button class="profile-chip" data-action="profile">${profileChipHtml()}</button>
         </div>
       </header>
       <main id="main" tabindex="-1">
@@ -180,10 +226,31 @@ function shell() {
       <footer class="main-footer"><span>GC Planner <span>·</span> ${s.footerTagline}</span><a href="#sources">${s.footerSourcesLink} ${icon('arrow')}</a></footer>
     </div>`;
 }
+const profileChipHtml = () => `<span>${escape(profile().name.slice(0, 1) || 'G')}</span><b>${escape(profile().name)}</b>`;
+function saveStatusHtml() {
+  const s = ui(), text = demo ? s.statusDemo : storageError ? s.statusUnsaved : s.statusSaved;
+  return `${icon(storageError ? 'info' : 'check')}<span class="save-text">${text}</span>`;
+}
+const pageHtml = () => page === 'dashboard' ? dashboard() : page === 'account' ? accountPage.render() : page === 'presets' ? presetPage() : page === 'equipment' ? equipmentEditor.render() : page === 'history' ? historyPage() : page === 'sources' ? sourcesPage() : page === 'admin' ? admin.render() : dataPage();
 function render() {
   syncDocumentMeta();
   shell();
-  $('#page-content').innerHTML = page === 'dashboard' ? dashboard() : page === 'presets' ? presetPage() : page === 'equipment' ? equipmentEditor.render() : page === 'history' ? historyPage() : page === 'sources' ? sourcesPage() : page === 'admin' ? admin.render() : dataPage();
+  $('#page-content').innerHTML = pageHtml();
+}
+// After an inline edit only the regions marked data-live are replaced, so the
+// focused field and the phone keyboard stay where they are.
+function refreshLive(hadError = !!storageError) {
+  const template = document.createElement?.('template');
+  if (!template?.content || hadError !== !!storageError) { render(); return; }
+  template.innerHTML = pageHtml();
+  const fresh = new Map([...template.content.querySelectorAll('[data-live]')].map(el => [el.dataset.live, el]));
+  for (const el of document.querySelectorAll('#page-content [data-live]')) {
+    const next = fresh.get(el.dataset.live);
+    if (next && next.innerHTML !== el.innerHTML) el.innerHTML = next.innerHTML;
+  }
+  const status = $('[data-live="save-status"]'), chip = $('.profile-chip');
+  if (status) status.innerHTML = saveStatusHtml();
+  if (chip) chip.innerHTML = profileChipHtml();
 }
 const heading = (eyebrow, title, sub, actions = '') => `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${sub}</p></div><div class="heading-actions">${actions}</div></div>`;
 const sourceLinks = p => p.sourceIds.map(id => {
@@ -215,26 +282,52 @@ function dashboard() {
       <div class="stat-card readiness-stat"><div><div class="stat-label">${s.statReadinessLabel}</div><div class="stat-value">${readiness}<small>${a.readiness === null ? '' : '%'}</small></div><div class="stat-foot">${s.statReadinessGoals(a.known, a.total)} · ${list.length ? `<label class="sr-only" for="preset-select">${s.selectPresetAria}</label><select id="preset-select" class="inline-select">${list.map(x => `<option value="${escape(x.id)}" ${x.id === preset.id ? 'selected' : ''}>${escape(x.name)}</option>`).join('')}</select>` : `<button class="text-button" data-action="new-preset">${s.btnCreatePresetInline}</button>`}</div></div><div class="ring" style="--progress:${a.readiness ?? 0}"><span>${icon('shield')}</span></div></div>
     </section>
     ${state.migrationNotes?.length ? `<div class="notice amber-note"><span>${s.migrationBanner(state.migrationNotes.length)}</span></div>` : ''}
-    <section class="roster-coverage"><strong>${s.rosterCoverageTitle}</strong>${slotSummary(allDeckRows)}<p>${s.rosterCoverageSub}</p></section>
+
     ${a.rows.some(r=>r.promotionMismatch || r.targetAboveCap) ? `<div class="notice amber-note">${s.mismatchWarning}</div>` : ''}
     ${preset.status === 'archived' ? `<div class="notice amber-note">${s.archivedWarning}</div>` : ''}
-    <div class="dashboard-grid">
+    ${list.length || demo ? `<div class="dashboard-grid">
       <div class="roster">
         <div class="section-heading"><div><h2>${s.yourRoster} <span class="count">${deckRows.length}</span></h2><p>${s.yourRosterSub}</p></div><div class="segmented" aria-label="${escape(s.viewAria)}"><button data-view="cards" class="${view === 'cards' ? 'selected' : ''}" aria-label="${escape(s.viewCardsAria)}" aria-pressed="${view === 'cards'}">${icon('grid')}</button><button data-view="table" class="${view === 'table' ? 'selected' : ''}" aria-label="${escape(s.viewTableAria)}" aria-pressed="${view === 'table'}">${icon('list')}</button></div></div>
         <div class="filter-tabs" aria-label="${escape(s.filterAria)}">${[['all',s.filterAll,deckRows.length],['attention',s.filterAttention,needs],['ready',s.filterReady,reached],['support',s.filterSupport,deckRows.filter(r => ['none','optional'].includes(r.mode)).length]].map(([id,name,count])=>`<button class="${filter === id ? 'selected' : ''}" data-filter="${id}" aria-pressed="${filter === id}">${name} <span>${count}</span></button>`).join('')}</div>
         ${visible.length ? view === 'cards' ? `<div class="unit-grid">${visible.map(unitCard).join('')}</div>` : tableView(visible) : `<div class="empty small">${list.length ? s.emptyCategoryUnits : s.emptyNoPresetsYet}</div>`}
-        <div class="method-note">${icon('info')}<p>${s.methodNoteHtml}</p></div>
+        ${hint(s.hintAbout, `<p>${s.methodNoteHtml}</p>`)}
       </div>
       <aside class="insights">
-        <section class="panel upgrades-panel"><div class="panel-title"><span class="accent-icon">${icon('up')}</span><h2>${s.upgradesTitle}</h2></div><p class="muted">${s.upgradesSub}</p>
-          <label class="sort-label" for="sort-select">${s.sortLabel} <select id="sort-select"><option value="relative" ${sort === 'relative' ? 'selected' : ''}>${s.sortRelative}</option><option value="absolute" ${sort === 'absolute' ? 'selected' : ''}>${s.sortAbsolute}</option><option value="priority" ${sort === 'priority' ? 'selected' : ''}>${s.sortPriority}</option><option value="gold" ${sort === 'gold' ? 'selected' : ''}>${s.sortGold}</option></select></label>
-          ${gold.units ? `<div class="gold-total"><span>${s.goldTotalLabel}</span><strong>${gold.complete ? `${gold.estimate ? '≈ ' : ''}${fmtGold(gold.total)}` : '—'}</strong>${gold.complete ? '' : `<small>${s.goldTotalIncomplete}</small>`}</div>` : ''}
-          ${upgrades.length ? `<ol class="upgrade-list">${upgrades.slice(0, 5).map((r, i) => `<li><span class="rank">${i + 1}</span><div class="upgrade-body"><div><strong>${escape(r.name)}</strong><span class="deficit">+${fmt(r.deficit)}</span></div><small>${fmt(r.current)} <span>→</span> ${fmt(r.target)} <span>·</span> ${s.toTargetPct(Math.round((1 - r.progress) * 100))}${r.goldCost === null ? '' : ` <span>·</span> ${escape(s.goldCostShort(goldLabel(r)))}`}</small><div class="progress ${r.status}"><span style="width:${Math.min(100, r.progress * 100)}%"></span></div></div></li>`).join('')}</ol>` : `<div class="empty small">${icon(a.complete ? 'check' : 'edit')}<strong>${a.complete ? s.allTargetsReachedTitle : s.addYourLevelsTitle}</strong><span>${a.complete ? s.allTargetsReachedSub : s.addYourLevelsSub}</span></div>`}
-          <button class="button full secondary" data-action="edit-active">${icon('sliders')} ${s.btnConfigureTargets} ${icon('arrow')}</button>
-        </section>
-        <div class="source-strip">${icon('book')}<div><strong>${s.sourceStripTitle}</strong><span>${sourceLinks(preset) || s.customUserPreset}</span></div></div>
+        ${insightsPanel(a, upgrades, gold, preset)}
       </aside>
-    </div>`;
+    </div>` : buildEmptyState()}`;
+}
+// The side panel answers one question: what should the gold on hand go into?
+function planHtml(a, upgrades, gold) {
+  const s = ui(), p = profile(), budget = p.gold ?? null;
+  const total = gold.units ? `<div class="gold-total"><span>${s.goldTotalLabel}</span><strong>${gold.complete ? `${gold.estimate ? '≈ ' : ''}${fmtGold(gold.total)}` : '—'}</strong>${gold.complete ? '' : `<small>${s.goldTotalIncomplete}</small>`}</div>` : '';
+  if (budget > 0 && gold.units && gold.complete) {
+    const plan = planBudget(a.rows, budget, sort === 'priority' ? 'priority' : sort === 'gold' ? 'cheapest' : 'gap');
+    const waves = !plan.covered && p.goldPerWave > 0 ? Math.ceil((plan.needed - budget) / p.goldPerWave) : null;
+    return `<div class="plan-head"><span>${s.planTitle(fmtGold(budget))}</span><strong>${plan.covered ? s.planCovers : plan.items.length ? s.planSpend(fmtGold(plan.spent)) : ''}</strong></div>
+      ${plan.items.length ? `<ol class="upgrade-list plan-list">${plan.items.map((item, i) => `<li><span class="rank">${i + 1}</span><div class="upgrade-body"><div><strong>${escape(item.name)}</strong><span class="deficit">+${fmt(item.levels)}</span></div><small>${fmt(item.from)} <span>→</span> ${fmt(item.to)} <span>·</span> ${escape(s.goldCostShort(fmtGold(item.cost)))} <span>·</span> ${item.reachesTarget ? `<b class="ready">${s.planReaches}</b>` : escape(s.planRemaining(fmt(item.target - item.to)))}</small></div></li>`).join('')}</ol>` : `<div class="empty small">${icon(plan.needed ? 'coins' : 'check')}<strong>${plan.needed ? s.planTooSmallTitle : s.allTargetsReachedTitle}</strong><span>${plan.needed ? s.planTooSmallSub : s.planNothingSub}</span></div>`}
+      ${plan.items.length && plan.left > 0 ? `<div class="gold-total"><span>${s.planLeft}</span><strong>${fmtGold(plan.left)}</strong></div>` : ''}
+      ${plan.covered ? '' : `<div class="gold-total"><span>${s.goldTotalLabel}</span><strong>${gold.estimate ? '≈ ' : ''}${fmtGold(plan.needed)}</strong>${waves === null ? '' : `<small>${s.planWaves(fmt(waves))}</small>`}</div>`}`;
+  }
+  return `${budget > 0 && gold.units && !gold.complete ? `<div class="notice amber-note">${s.planNeedsLevels}</div>` : ''}${total}
+    ${upgrades.length ? `<ol class="upgrade-list">${upgrades.slice(0, 5).map((r, i) => `<li><span class="rank">${i + 1}</span><div class="upgrade-body"><div><strong>${escape(r.name)}</strong><span class="deficit">+${fmt(r.deficit)}</span></div><small>${fmt(r.current)} <span>→</span> ${fmt(r.target)} <span>·</span> ${s.toTargetPct(Math.round((1 - r.progress) * 100))}${r.goldCost === null ? '' : ` <span>·</span> ${escape(s.goldCostShort(goldLabel(r)))}`}</small><div class="progress ${r.status}"><span style="width:${Math.min(100, r.progress * 100)}%"></span></div></div></li>`).join('')}</ol>` : `<div class="empty small">${icon(a.complete ? 'check' : 'edit')}<strong>${a.complete ? s.allTargetsReachedTitle : s.addYourLevelsTitle}</strong><span>${a.complete ? s.allTargetsReachedSub : s.addYourLevelsSub}</span></div>`}`;
+}
+function insightsPanel(a, upgrades, gold, preset) {
+  const s = ui(), p = profile();
+  const sorts = [['relative', s.sortRelative], ['priority', s.sortPriority], ['gold', s.sortGold]];
+  return `<section class="panel upgrades-panel"><div class="panel-title"><span class="accent-icon">${icon('up')}</span><h2>${s.upgradesTitle}</h2></div><p class="muted">${s.upgradesSub}</p>
+      <div class="budget-fields"><label>${s.goldHave}<input data-account="gold" inputmode="decimal" autocomplete="off" value="${escape(formatGold(p.gold ?? null))}" placeholder="${escape(s.goldPlaceholder)}"></label>
+        <label>${s.sortLabel}<select id="sort-select">${sorts.map(([id, name]) => `<option value="${id}" ${sort === id ? 'selected' : ''}>${name}</option>`).join('')}</select></label></div>
+      <div data-live="plan">${planHtml(a, upgrades, gold)}</div>
+      <details class="hint" ${p.goldPerWave ? 'open' : ''}><summary>${icon('info')}<span>${s.goldPerWaveSummary}</span></summary><div class="hint-body"><label>${s.goldPerWave}<input data-account="goldPerWave" inputmode="decimal" autocomplete="off" value="${escape(formatGold(p.goldPerWave ?? null))}" placeholder="${escape(s.goldPlaceholder)}"></label><p>${s.goldPerWaveHint}</p></div></details>
+      <button class="button full secondary" data-action="edit-active">${icon('sliders')} ${s.btnConfigureTargets} ${icon('arrow')}</button>
+    </section>
+    <div class="source-strip">${icon('book')}<div><strong>${s.sourceStripTitle}</strong><span>${sourceLinks(preset) || s.customUserPreset}</span></div></div>`;
+}
+function buildEmptyState() {
+  const s = ui(), recorded = Object.values(profile().levels).some(level => level > 0);
+  return `<section class="panel empty build-empty"><div class="empty-symbol">${icon('target')}</div><h2>${s.noBuildTitle}</h2><p>${recorded ? s.noBuildSub : s.noBuildSubEmpty}</p>
+    <div class="empty-actions">${recorded ? `<button class="button primary" data-action="build-from-account">${icon('spark')} ${s.btnBuildFromAccount}</button>` : `<button class="button primary" data-action="profile">${icon('user')} ${s.btnFillAccount}</button>`}<button class="button secondary" data-action="new-preset">${icon('plus')} ${s.btnBuildManually}</button></div></section>`;
 }
 function unitCard(r) {
   const s = ui();
@@ -251,11 +344,12 @@ function unitCard(r) {
     ${hasLevel ? `<div class="level-line"><strong>${fmtLevel(r.current, u)}</strong><button class="text-button" data-action="level" data-id="${escape(r.unitId)}" aria-label="${escape(s.editUnitLevelAria(r.name))}">${icon('edit')}</button></div>` : `<div class="level-line"><strong class="muted">${s.levelNotUpgradable}</strong></div>`}
     ${!hasLevel ? `<div class="no-target">${icon('shield')} ${s.unitNoLevelUpgrades}</div><div class="unit-bottom"><span>${s.noLevel}</span><button class="text-button" data-action="details" data-id="${escape(r.unitId)}" aria-label="${escape(s.unitDetailsAria(r.name))}">${icon('info')}</button></div>` : r.mode === 'none' || r.mode === 'optional' ? `<div class="no-target">${icon('shield')} ${r.mode === 'optional' ? s.optionalUnitLabel : s.targetDefinedByBuild}</div><div class="unit-bottom"><span>${s.noNumericTargetSet}</span><button class="text-button" data-action="details" data-id="${escape(r.unitId)}" aria-label="${escape(s.unitDetailsAria(r.name))}">${icon('info')}</button></div>` :
       `<div class="target-line"><span>${s.targetLabel} <b>${fmtLevel(r.target, u)}</b></span><strong>${percentage}</strong></div><div class="progress ${r.status}" role="progressbar" aria-label="${escape(s.progressAria(r.name))}" ${r.progress === null ? '' : `aria-valuenow="${Math.min(100, Math.round(r.progress * 100))}"`} aria-valuemin="0" aria-valuemax="100"><span style="width:${r.progress === null ? 0 : Math.min(100, r.progress * 100)}%"></span></div>
-      <div class="unit-bottom"><span class="${r.status}">${r.deficit === null ? s.enterWaveAndLevel : r.deficit > 0 ? s.deficitToTarget(fmt(r.deficit)) : r.difference > 0 ? s.aboveTargetBy(fmt(r.difference)) : s.targetReachedText}</span><span>${r.mode === 'ratio' ? `× ${ratio(r.value)}` : 'Fixed'}</span></div>${r.goldCost > 0 ? `<div class="unit-gold">${escape(s.goldCostShort(goldLabel(r)))}</div>` : ''}`}
-    ${supportsEquipment(u) ? `<button class="text-button equipment-link" data-action="open-equipment" data-id="${escape(r.unitId)}">${icon('sword')} ${equipmentText().title} · ${['weapon','accessory'].filter(slot => pEquipment(r.unitId)?.[slot]).length}/2</button>` : ''}
+      <div class="unit-bottom"><span class="${r.status}">${r.deficit === null ? s.enterWaveAndLevel : r.deficit > 0 ? s.deficitToTarget(fmt(r.deficit)) : r.difference > 0 ? s.aboveTargetBy(fmt(r.difference)) : s.targetReachedText}</span><span>${r.mode === 'ratio' ? `× ${ratio(r.value)}` : s.modeFixedShort}</span></div>${r.goldCost > 0 ? `<div class="unit-gold">${escape(s.goldCostShort(goldLabel(r)))}</div>` : ''}`}
+    ${supportsEquipment(u) && equipmentCount(r.unitId) ? `<button class="text-button equipment-link" data-action="open-equipment" data-id="${escape(r.unitId)}">${icon('sword')} ${equipmentText().title} · ${equipmentCount(r.unitId)}</button>` : ''}
   </article>`;
 }
 const pEquipment = id => profile().equipment?.[id];
+const equipmentCount = id => ['weapon', 'accessory'].filter(slot => pEquipment(id)?.[slot]).length + (profile().orbs?.assignments?.[id] ? 1 : 0);
 function tableView(rows) {
   const s = ui();
   return `<div class="table-wrap"><table><thead><tr><th>${s.tableUnit}</th><th>${s.tableCurrent}</th><th>${s.tableTarget}</th><th>${s.tableRatioNow}</th><th>${s.tableDiff}</th><th>${s.tableGold}</th><th>${s.tableStatus}</th></tr></thead><tbody>${rows.map(r => { const u = unitById(catalog, r.unitId); return `<tr><th>${supportsLevel(u) ? `<button class="text-button" data-action="level" data-id="${escape(r.unitId)}">${escape(r.name)}</button>` : escape(r.name)}</th><td>${fmtLevel(r.current, u)}</td><td>${fmtLevel(r.target, u)}</td><td>${ratio(r.actualRatio)}</td><td>${signed(r.difference)}</td><td>${r.goldCost === null ? '—' : goldLabel(r)}</td><td><span class="badge ${r.status}">${!supportsLevel(u) ? s.badgeNoUpgrades : s.statusLabels[r.status]}</span></td></tr>`; }).join('')}</tbody></table></div>`;
@@ -264,9 +358,15 @@ function presetPage() {
   if (draft) return editorPage();
   const s = ui(), list = presets();
   return heading(s.presetsEyebrow, s.presetsTitle, s.presetsSub,
-    `<button class="button primary" data-action="new-preset">${icon('plus')} ${s.btnNewPreset}</button>`) +
-    (list.length ? `<div class="preset-grid">${list.map(p => `<article class="panel preset-card"><div class="preset-symbol ${p.status === 'archived' ? 'amber' : ''}">${icon(p.id.includes('lightning') ? 'bolt' : 'sliders')}</div><div class="preset-meta"><span class="badge ${p.status === 'archived' ? 'close' : p.status === 'custom' ? 'over' : 'ready'}">${p.status === 'archived' ? s.badgeArchived : p.status === 'custom' ? s.badgeCustom : s.badgeCommunity}</span><span>v${escape(p.version)}</span></div><h2>${escape(p.name)}</h2><p>${escape(p.description)}</p><div class="preset-info">${s.unitsInRoster((Object.values(p.variants)[0]?.filter(e => !isCoreUnit(e.unitId)).length) ?? 0)} <span>·</span> ${escape(p.updated)}</div><div class="preset-source">${sourceLinks(p)}</div><details><summary>${s.versionHistory}</summary><ul>${p.changelog.map(c => `<li>${escape(c)}</li>`).join('')}</ul></details><div class="preset-actions"><button class="button ${p.id === state.activePreset ? 'secondary' : 'primary'}" data-action="use-preset" data-id="${escape(p.id)}">${p.id === state.activePreset ? icon('check') + ' ' + s.btnSelected : s.btnUsePreset}</button><button class="button secondary" data-action="clone-preset" data-id="${escape(p.id)}">${icon('copy')} ${s.btnClone}</button>${p.status === 'custom' ? `<button class="icon-button" data-action="edit-preset" data-id="${escape(p.id)}" aria-label="${escape(s.editPresetAria(p.name))}">${icon('edit')}</button><button class="icon-button" data-action="delete-preset" data-id="${escape(p.id)}" aria-label="${escape(s.deletePresetAria(p.name))}">${icon('trash')}</button>` : ''}</div></article>`).join('')}</div>` :
+    `<label class="button secondary file-button">${icon('upload')} ${s.btnImportBuild}<input type="file" id="build-import" accept=".json,application/json"></label><button class="button secondary" data-action="build-from-account">${icon('spark')} ${s.btnBuildFromAccount}</button><button class="button primary" data-action="new-preset">${icon('plus')} ${s.btnNewPreset}</button>`) +
+    (list.length ? `<div class="preset-grid">${list.map(p => `<article class="panel preset-card"><div class="preset-symbol ${p.status === 'archived' ? 'amber' : ''}">${icon(p.id.includes('lightning') ? 'bolt' : 'sliders')}</div><div class="preset-meta"><span class="badge ${p.status === 'archived' ? 'close' : p.status === 'custom' ? 'over' : 'ready'}">${p.status === 'archived' ? s.badgeArchived : p.status === 'custom' ? s.badgeCustom : s.badgeCommunity}</span><span>v${escape(p.version)}</span></div><h2>${escape(p.name)}</h2><p>${escape(p.description)}</p><div class="preset-info">${s.unitsInRoster((Object.values(p.variants)[0]?.filter(e => !isCoreUnit(e.unitId)).length) ?? 0)} <span>·</span> ${escape(p.updated)}</div><div class="preset-source">${sourceLinks(p)}</div><details><summary>${s.versionHistory}</summary><ul>${p.changelog.map(c => `<li>${escape(c)}</li>`).join('')}</ul></details><div class="preset-actions"><button class="button ${p.id === state.activePreset ? 'secondary' : 'primary'}" data-action="use-preset" data-id="${escape(p.id)}">${p.id === state.activePreset ? icon('check') + ' ' + s.btnSelected : s.btnUsePreset}</button><button class="button secondary" data-action="clone-preset" data-id="${escape(p.id)}">${icon('copy')} ${s.btnClone}</button><button class="icon-button" data-action="share-preset" data-id="${escape(p.id)}" aria-label="${escape(s.sharePresetAria(p.name))}" title="${escape(s.sharePresetAria(p.name))}">${icon('link')}</button>${p.status === 'custom' ? `<button class="icon-button" data-action="edit-preset" data-id="${escape(p.id)}" aria-label="${escape(s.editPresetAria(p.name))}">${icon('edit')}</button><button class="icon-button" data-action="delete-preset" data-id="${escape(p.id)}" aria-label="${escape(s.deletePresetAria(p.name))}">${icon('trash')}</button>` : ''}</div></article>`).join('')}</div>` :
     `<div class="empty panel"><div class="empty-symbol">${icon('sliders')}</div><h2>${s.emptyPresetsTitle}</h2><p>${s.emptyPresetsSub}</p><button class="button primary" data-action="new-preset">${icon('plus')} ${s.btnNewPreset}</button></div>`);
+}
+function ratioLevelField(r) {
+  if (r.mode !== 'ratio') return '';
+  const s = ui(), wave = profile().wave;
+  if (!(wave > 0)) return `<div class="no-promotion">${s.ratioNeedsWave}</div>`;
+  return `<label>${s.fieldLevelAtWave(fmt(wave))}<input data-ratio-level type="number" inputmode="numeric" min="1" step="1" value="${r.value > 0 ? ratioTarget(wave, r.value) : ''}"></label>`;
 }
 function editorPage() {
   const s = ui();
@@ -285,11 +385,12 @@ function editorPage() {
       <div class="section-heading"><h2>${s.coreStatsHeading}</h2><span class="muted">${s.coreStatsSub}</span></div>
       <div class="editor-rows">${coreRows.map(({r,i}) => `<fieldset class="editor-row core-row" data-index="${i}"><legend class="sr-only">${escape(r.name)}</legend><div class="editor-row-top"><strong>${escape(r.name)}</strong><span class="mini-tag">${s.coreStatTag}</span></div><div class="entry-fields">
         <label>${s.fieldTargetMode}<select data-field="mode">${options(catalog.targetModes,r.mode)}</select></label>
-        <label>${r.mode==='ratio'?'Ratio':r.mode==='fixed'?s.fieldLevel:s.fieldNumericTarget}<input data-field="value" type="number" value="${r.value ?? ''}" min="${r.mode==='ratio'?'0.000001':'1'}" max="${r.mode==='ratio'?'100':levelLimit(unitById(catalog,r.unitId))}" step="${r.mode==='ratio'?'any':'1'}" ${['none','optional'].includes(r.mode)?'disabled':'required'}></label>
+        <label>${r.mode==='ratio'?s.fieldRatio:r.mode==='fixed'?s.fieldLevel:s.fieldNumericTarget}<input data-field="value" type="number" value="${r.value ?? ''}" min="${r.mode==='ratio'?'0.000001':'1'}" max="${r.mode==='ratio'?'100':levelLimit(unitById(catalog,r.unitId))}" step="${r.mode==='ratio'?'any':'1'}" ${['none','optional'].includes(r.mode)?'disabled':'required'}></label>
+        ${ratioLevelField(r)}
         <label class="entry-note">${s.fieldNotes}<textarea data-field="notes" maxlength="2000" rows="2">${escape(r.notes)}</textarea></label>
       </div></fieldset>`).join('')}</div>
       <div class="section-heading"><h2>${s.deckCompositionHeading}</h2><span class="muted">${s.deckCompositionSub}</span></div>
-      ${slotSummary(rows)}
+      ${slotSummary(rows)}${hint(s.hintSlots, `<p>${s.rosterCoverageSub}</p>`)}
       <div class="filter-tabs category-tabs" aria-label="${escape(s.presetCategoriesAria)}">
         <button type="button" data-editor-category="all" class="${editorCategory === 'all' ? 'selected' : ''}">${s.filterAll} <span>${deckRows.length}</span></button>
         ${editableCategories.filter(c => c.id !== 'unclassified' || deckRows.some(x => x.kind === 'unclassified')).map(c => {
@@ -304,11 +405,12 @@ function editorPage() {
         ${promotionControl(r.unitId,r.promotionId,'data-field="promotionId"',s.fieldRecPromotion)}
         ${!supportsPromotion(u)?`<div class="no-promotion">${s.noPromotionsConfigured}</div>`:''}
         ${!supportsLevel(u) ? `<div class="no-promotion">${s.levelNotUpgradable}</div>` : isFixedCapOnlyUnit(u) ? `<label>${s.fieldLevel}${levelCapLabel(u)}<input data-field="value" type="number" value="${r.value ?? ''}" min="${minLevel(u) || 1}" max="${levelLimit(u)}" step="1" placeholder="${escape(s.noTargetPlaceholder)}"></label>` : `<label>${s.fieldTargetMode}<select data-field="mode">${options(catalog.targetModes,r.mode)}</select></label>
-        <label>${r.mode==='ratio'?'Ratio':r.mode==='fixed'?`${s.fieldLevel}${levelCapLabel(u)}`:s.fieldNumericTarget}<input data-field="value" type="number" value="${r.value ?? ''}" min="${r.mode==='ratio'?'0.000001':minLevel(u)||1}" max="${r.mode==='ratio'?'100':levelLimit(u)}" step="${r.mode==='ratio'?'any':'1'}" ${['none','optional'].includes(r.mode)?'disabled':'required'}></label>`}
+        <label>${r.mode==='ratio'?s.fieldRatio:r.mode==='fixed'?`${s.fieldLevel}${levelCapLabel(u)}`:s.fieldNumericTarget}<input data-field="value" type="number" value="${r.value ?? ''}" min="${r.mode==='ratio'?'0.000001':minLevel(u)||1}" max="${r.mode==='ratio'?'100':levelLimit(u)}" step="${r.mode==='ratio'?'any':'1'}" ${['none','optional'].includes(r.mode)?'disabled':'required'}></label>`}
+        ${ratioLevelField(r)}
         <label class="entry-note">${s.fieldNotes}<textarea data-field="notes" maxlength="2000" rows="2">${escape(r.notes)}</textarea></label>
       </div></fieldset>`; }).join('')}</div>
       ${!visibleRows.length ? `<div class="empty">${deckRows.length ? s.emptyEditorCategory(escape(activeCat?.name ?? '')) : s.emptyEditorAll}</div>` : ''}
-    </form><div class="method-note">${icon('info')}<p>${s.editorFooterNote}</p></div>`;
+    </form>${hint(s.hintAbout, `<p>${s.editorFooterNote}</p>`)}`;
 }
 function historyPage() {
   const s = ui();
@@ -327,7 +429,7 @@ function historyPage() {
     ${snaps.length > 1 ? `<section class="panel comparison"><div class="section-heading"><h2>${s.compareHeading}</h2><span class="muted">${s.compareSub}</span></div><div class="compare-selectors">${[['compare-a',s.compareFrom,a],['compare-b',s.compareTo,b]].map(([id,label,sel])=>`<label>${label}<select id="${id}">${snaps.map(sn=>`<option value="${escape(sn.id)}" ${sn.id===sel.id?'selected':''}>${escape(sn.label)} · ${fmt(sn.profile.wave)} wave · ${date(sn.createdAt)}</option>`).join('')}</select></label>`).join('')}</div>
     ${c.days<=0 ? `<div class="notice amber-note">${s.compareOrderNotice}</div>` : `<div class="comparison-stats"><div><span>${s.statWavesCleared}</span><strong>${signed(c.waveDelta)}</strong><small>${fmt(a.profile.wave)} → ${fmt(b.profile.wave)}</small></div><div><span>${s.statWavesPerDay}</span><strong>${fmt(c.wavesPerDay)}</strong><small>${s.statOverDays(ratio(c.days))}</small></div><div><span>${s.statPresetReadiness}</span><strong>${[a,b].map(sn=>{const r=analyze(active(),sn.profile).readiness;return r===null?'—':`${Math.floor(r)}%`;}).join(' → ')}</strong><small>${s.statPresetReadinessSub}</small></div></div>
     <div class="table-wrap"><table><thead><tr><th>${s.tableUnit}</th><th>${s.compareFrom}</th><th>${s.compareTo}</th><th>${s.tableIncrement}</th><th>${s.tableLevelsPerDay}</th><th>${s.tableRatioFromTo}</th></tr></thead><tbody>${c.units.map(u=>`<tr><th>${escape(nameOf(u.id))}</th><td>${fmt(u.from)}</td><td>${fmt(u.to)}</td><td class="${u.delta>0?'accent-text':''}">${signed(u.delta)}</td><td>${u.delta===null?'—':fmt(u.delta/c.days)}</td><td>${ratio(u.ratioFrom)} → ${ratio(u.ratioTo)}</td></tr>`).join('')}</tbody></table></div>`}</section>` : `<div class="notice">${s.needSecondSnapshotNotice}</div>`}
-    <section class="panel"><h2>${s.savedSnapshotsHeading}</h2><div class="snapshot-list">${[...snaps].reverse().map(sn=>`<div><span class="snapshot-icon">${icon('clock')}</span><div><strong>${escape(sn.label)}</strong><small>${date(sn.createdAt)} · ${escape(sn.preset.name)} v${escape(sn.preset.version)}</small></div><b>${fmt(sn.profile.wave)} <small>wave</small></b><button class="icon-button" data-action="delete-snapshot" data-id="${escape(sn.id)}" aria-label="${escape(s.deleteSnapshotAria(sn.label))}">${icon('trash')}</button></div>`).join('')}</div></section>`;
+    <section class="panel"><h2>${s.savedSnapshotsHeading}</h2><div class="snapshot-list">${[...snaps].reverse().map(sn=>`<div><span class="snapshot-icon">${icon('clock')}</span><div><strong>${escape(sn.label)}${sn.auto ? ` <span class="mini-tag">${s.autoTag}</span>` : ''}</strong><small>${date(sn.createdAt)} · ${escape(sn.preset.name)} v${escape(sn.preset.version)}</small></div><b>${fmt(sn.profile.wave)} <small>wave</small></b><button class="icon-button" data-action="delete-snapshot" data-id="${escape(sn.id)}" aria-label="${escape(s.deleteSnapshotAria(sn.label))}">${icon('trash')}</button></div>`).join('')}</div></section>`;
 }
 function waveChart(snaps) {
   const s = ui();
@@ -356,32 +458,115 @@ function dataPage() {
     <section class="panel"><h2>${s.catalogConfigHeading}</h2><p>${s.catalogConfigBody}</p><p class="muted">${s.catalogConfigSub}</p><button class="button secondary" data-action="demo">${icon('target')} ${demo ? s.btnExitDemo : s.btnViewDemo}</button></section>`;
 }
 function showDialog(title, body, wide = false) {
-  const modal=$('#modal'); modal.classList.toggle('wide-dialog',wide);
+  const modal=$('#modal'); modal.classList.toggle('wide-dialog',wide); dialogTitle = title;
   modal.innerHTML=`<div class="dialog-heading"><h2>${title}</h2><button class="icon-button" data-action="close-modal" aria-label="${escape(ui().closeModalAria)}">${icon('close')}</button></div>${body}`;
-  modal.showModal();
+  if (!modal.open) modal.showModal();
 }
-function startDialog() {
-  const s = ui(), p = clone(state.profile);
-  showDialog(s.startDialogTitle, `<form id="start-form"><p class="muted">${s.startDialogBody}</p><div class="form-grid"><label>${s.fieldProfileName}<input name="name" value="${escape(p.name)}" maxlength="100" required autofocus></label><label>${s.fieldCurrentWaveOpt}<input name="wave" type="number" min="1" max="1000000000" step="1" value="${p.wave ?? ''}" placeholder="${escape(s.placeholderLater)}"></label></div><p class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-action="close-modal">${s.btnCancel}</button><button class="button primary" type="submit">${icon('check')} ${s.btnCreateProfile}</button></div></form>`);
+function closeDialog() { $('#modal').close(); picker.close(); onboarding.close(); pendingBuild = null; }
+// ---- First run: profile -> owned units -> levels -> targets. Saved once, at the end. ----
+function startDialog() { onboarding.start(state.profile); showWizard(); }
+function showWizard() {
+  const s = ui();
+  if (onboarding.step() === 'units') {
+    showDialog(onboarding.title(), picker.open({ units: units.filter(u => u.enabled && isTrackable(u)), initial: onboarding.data().units, header: onboarding.progress(),
+      hint: s.pickerAccountHint, confirmLabel: s.btnNext, secondary: { action: 'wizard-back', label: s.btnBack },
+      onConfirm: async ids => { onboarding.setUnits(ids); picker.close(); showWizard(); } }), true);
+    return;
+  }
+  picker.close();
+  showDialog(onboarding.title(), onboarding.body(), true);
 }
-function profileDialog() {
-  const s = ui(), p = demo ? clone(state.profile) : clone(profile());
-  const a = analyze(active(), p);
-  const rowMap = new Map(a.rows.map(r => [r.unitId, r]));
-  const ids=[...new Set(entriesFor(active()).entries.map(e=>e.unitId))].filter(id => !isCoreUnit(id));
-  const list=ids.map(id=>unitById(catalog,id)).filter(u => {
-    if (!u) return false;
-    const canUpdateLevel = supportsLevel(u) && !isMaxedUnit(u, p.levels[u.id]);
-    return !isMaxedUnit(u, p.levels[u.id]) && (canUpdateLevel || supportsPromotion(u));
-  }).sort((u1, u2) => {
-    const r1 = rowMap.get(u1.id) ?? { mode: 'none', current: p.levels[u1.id] ?? null, status: 'untargeted', priority: 999 };
-    const r2 = rowMap.get(u2.id) ?? { mode: 'none', current: p.levels[u2.id] ?? null, status: 'untargeted', priority: 999 };
-    return rowOrderGroup(r1, u1) - rowOrderGroup(r2, u2) || (r1.priority ?? 999) - (r2.priority ?? 999);
+async function finishOnboarding() {
+  const s = ui(), wizard = onboarding.data(), candidate = clone(state), p = candidate.profile;
+  p.name = wizard.name; p.wave = wizard.wave;
+  for (const id of wizard.units) if (!Object.hasOwn(p.levels, id)) p.levels[id] = null;
+  for (const [id, level] of Object.entries(wizard.levels)) if (level !== null || wizard.units.includes(id)) p.levels[id] = level;
+  validateProfile(p, candidate.catalog);
+  let preset = null;
+  if (wizard.goal === 'account') preset = buildFromAccount(p, candidate.catalog, { id: `custom-${createId()}`, name: s.accountBuildName, today: today() }).preset;
+  if (wizard.goal === 'import') preset = importBuild(wizard.imported, candidate.catalog, { id: `custom-${createId()}`, today: today() });
+  if (preset) {
+    if (candidate.customPresets.length >= 100) throw new Error(s.errMaxPresets);
+    candidate.customPresets.push(preset); candidate.activePreset = preset.id;
+  }
+  recordAutoSnapshot(candidate, { preset: preset ?? active(), label: s.autoSnapshotLabel(fmt(p.wave)), id: createId() });
+  demo = false;
+  const saved = await persist(candidate);
+  closeDialog(); go(preset ? 'dashboard' : 'account');
+  toast(saved ? s.toastProfileCreated : s.toastSavedMemory);
+}
+// ---- Sharing: a build arrives as a file or a link and is always confirmed before it is added. ----
+function offerBuild(data) {
+  const s = ui();
+  const preset = importBuild(data, catalog, { id: `custom-${createId()}`, today: today() });
+  const count = preset.variants.general.filter(e => !isCoreUnit(e.unitId)).length;
+  showDialog(s.importBuildTitle, `<p>${s.importBuildMeta(escape(preset.name), count)}</p>${preset.description ? `<p class="muted">${escape(preset.description)}</p>` : ''}<p class="muted">${s.importBuildHint}</p><div class="dialog-actions"><button class="button secondary" data-action="close-modal">${s.btnCancel}</button><button class="button primary" data-action="import-build-confirm">${icon('check')} ${s.btnAddBuild}</button></div>`);
+  pendingBuild = preset;
+}
+function handleBuildLink() {
+  const hash = location.hash.slice(1);
+  if (!hash.startsWith(BUILD_LINK_PREFIX)) return false;
+  location.hash = page;
+  try { offerBuild(decodeBuildLink(hash)); } catch (err) { toast(err.message); }
+  return true;
+}
+async function readJsonFile(file, maxBytes = 1024 * 1024) {
+  if (file.size > maxBytes) throw new Error(ui().errBuildFileTooLarge);
+  try { return JSON.parse(await file.text()); } catch { throw new Error(ui().errBuildFileInvalid); }
+}
+function accountDelta() {
+  if (demo) return null;
+  const s = ui(), delta = progressSince(state.snapshots, state.profile);
+  if (!delta) return null;
+  const rows = new Map(analyze(active(), state.profile).rows.map(r => [r.unitId, r]));
+  const items = delta.units.sort((a, b) => b.delta - a.delta).slice(0, 10).map(u => {
+    const row = rows.get(u.id);
+    return { name: unitById(catalog, u.id)?.name ?? u.id, delta: u.delta, reached: u.delta > 0 && row?.deficit === 0 && u.from < row.target };
   });
-  const castleUnit = unitById(catalog, 'castle');
-  const taUnit = unitById(catalog, 'town-archers');
-  showDialog(s.profileDialogTitle, `<form id="profile-form"><p class="muted">${s.profileDialogBody}</p><div class="form-grid cols-4"><label>${s.fieldProfileName}<input name="name" value="${escape(p.name)}" maxlength="100" required></label><label>${s.fieldCurrentWave}<input name="wave" type="number" min="1" max="1000000000" step="1" value="${p.wave ?? ''}" placeholder="${escape(s.placeholderNoData)}"></label><label>${s.fieldCastleLevel}<input type="number" name="level:castle" value="${p.levels.castle ?? ''}" min="0" max="${levelLimit(castleUnit)}" step="1" placeholder="${escape(s.placeholderNoData)}"></label><label>${s.fieldTaLevel}<input type="number" name="level:town-archers" value="${p.levels['town-archers'] ?? ''}" min="0" max="${levelLimit(taUnit)}" step="1" placeholder="${escape(s.placeholderNoData)}"></label></div><div class="profile-unit-list">${list.map(u=>`<div class="profile-unit"><div><strong>${escape(u.name)}</strong><small>${escape(catalog.categories.find(c=>c.id===u.kind)?.name ?? '')}${u.currencyId?` · ${escape(catalog.currencies.find(c=>c.id===u.currencyId)?.name ?? '')}`:''}</small></div>${supportsLevel(u) && !isMaxedUnit(u, p.levels[u.id]) ? `<label>${s.fieldLevel}${levelCapLabel(u)}<input type="number" name="level:${u.id}" value="${p.levels[u.id] ?? ''}" min="${minLevel(u)}" max="${levelLimit(u)}" step="1" placeholder="${escape(s.placeholderNoData)}"></label>` : `<div class="no-promotion">${isMaxedUnit(u, p.levels[u.id]) ? s.maxLevelReached(fmtLevel(p.levels[u.id], u)) : s.levelNotUpgradable}</div>`}${promotionControl(u.id,p.promotions[u.id],`name="promotion:${u.id}"`,s.fieldActualPromotion)}</div>`).join('')}</div><p class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-action="close-modal">${s.btnCancel}</button><button class="button primary" type="submit">${icon('save')} ${s.btnSaveProfile}</button></div></form>`,true);
+  if (delta.wave !== null) items.unshift({ name: s.waveWord, delta: delta.wave, reached: false });
+  return { since: date(delta.since), items };
 }
+const touchHistory = () => recordAutoSnapshot(state, { preset: active(), label: ui().autoSnapshotLabel(fmt(state.profile.wave)), id: createId() });
+// ---- Account: inline edits are validated, kept in memory and written in the background. ----
+async function commitProfile(next, { full = false } = {}) {
+  const hadError = !!storageError;
+  state.profile = next;
+  touchHistory();
+  await persistQuiet();
+  if (full) render(); else refreshLive(hadError);
+}
+async function accountChange(el) {
+  const s = ui(), field = el.dataset.account, id = el.dataset.id;
+  if (demo) { render(); return startDialog(); }
+  const next = clone(state.profile);
+  try {
+    if (field === 'name') { next.name = String(el.value).trim(); if (!next.name) throw new Error(s.errProfileName); }
+    else if (field === 'wave') next.wave = numberValue(el.value, { nullable: true, min: 1 });
+    else if (field === 'level') {
+      const u = unitById(catalog, id);
+      if (!supportsLevel(u)) return;
+      next.levels[id] = numberValue(el.value, { nullable: true, min: minLevel(u), max: levelLimit(u) });
+    } else if (field === 'promotion') { if (el.value) next.promotions[id] = el.value; else delete next.promotions[id]; }
+    else if (field === 'gold' || field === 'goldPerWave') {
+      const gold = parseGold(el.value);
+      if (Number.isNaN(gold)) throw new Error(s.errGold);
+      next[field] = gold; el.value = formatGold(gold);
+    } else return;
+    validateProfile(next, catalog);
+  } catch (err) {
+    const saved = field === 'name' ? state.profile.name : field === 'wave' ? state.profile.wave : field === 'level' ? state.profile.levels[id] : ['gold', 'goldPerWave'].includes(field) ? formatGold(state.profile[field] ?? null) : state.profile.promotions[id];
+    el.value = saved ?? '';
+    toast(err.message); return;
+  }
+  await commitProfile(next);
+}
+async function addToAccount(ids) {
+  const next = clone(state.profile);
+  for (const id of ids) if (isTrackable(unitById(catalog, id)) && !Object.hasOwn(next.levels, id)) next.levels[id] = null;
+  validateProfile(next, catalog);
+  await commitProfile(next, { full: true });
+}
+function openPicker(title, options) { showDialog(title, picker.open(options), true); }
 function captureDraft() {
   const f=$('#preset-form'); if(!f||!draft) return;
   draft.name=f.elements.presetName.value; draft.version=f.elements.presetVersion.value; draft.description=f.elements.presetDescription.value;
@@ -435,7 +620,7 @@ async function action(name, button) {
     if (equipmentEditor.action(name, button)) render();
     return;
   }
-  if(name==='go-admin') {$('#modal').close();location.hash='admin';return;}
+  if(name==='go-admin') {closeDialog();location.hash='admin';return;}
   if(name==='export-previous'){const raw=localStorage.getItem(KEY+':backup-before-change');if(raw)download(raw,'gc-planner-before-change.json');else toast(s.toastNoPreviousBackup);return;}
   if(name==='load-latest') {
     if(!confirm(s.confirmLoadLatest)) return;
@@ -448,9 +633,70 @@ async function action(name, button) {
     $('#modal').close();render();return;
   }
   if(name==='export-legacy'){const raw=localStorage.getItem(KEY+':backup-v1');if(raw)download(raw,'gc-planner-original-v1.json');else toast(s.toastNoV1Backup);return;}
-  if(name==='close-modal') {$('#modal').close();return;}
+  if(name==='close-modal') {closeDialog();return;}
   if(name==='start') return startDialog();
-  if(name==='profile') return profileDialog();
+  if(name==='wizard-back') {onboarding.back();showWizard();return;}
+  if(name==='profile') return go('account');
+  if(name==='build-from-account') {
+    if(demo) return startDialog();
+    if(state.customPresets.length>=100)throw new Error(s.errMaxPresets);
+    const {preset,skipped}=buildFromAccount(state.profile,catalog,{id:`custom-${createId()}`,name:s.accountBuildName,today:today()});
+    state.customPresets.push(preset);state.activePreset=preset.id;draft=null;
+    const saved=await persist();go('dashboard');
+    toast(!saved?s.toastPresetInMemory:skipped.length?s.toastBuildSkipped(skipped.length):s.toastBuildFromAccount);return;
+  }
+  if(name==='import-build-confirm') {
+    if(!pendingBuild)return;
+    if(state.customPresets.length>=100)throw new Error(s.errMaxPresets);
+    state.customPresets.push(pendingBuild);state.activePreset=pendingBuild.id;demo=false;
+    const saved=await persist();closeDialog();
+    if(draft)render();else go('dashboard');
+    toast(saved?s.toastPresetSaved:s.toastPresetInMemory);return;
+  }
+  if(name==='share-preset') {
+    const p=presets().find(p=>p.id===id);if(!p)return;
+    const link=`${location.origin??''}${location.pathname??''}#${encodeBuildLink(p)}`;
+    showDialog(escape(s.shareTitle(p.name)),`<p class="muted">${s.shareBody}</p><label>${s.shareLinkLabel}<input id="share-link" readonly value="${escape(link)}"></label><div class="dialog-actions"><button class="button secondary" data-action="share-download" data-id="${escape(p.id)}">${icon('download')} ${s.btnDownloadBuild}</button><button class="button primary" data-action="share-copy">${icon('copy')} ${s.btnCopyLink}</button></div>`);return;
+  }
+  if(name==='share-download') {
+    const p=presets().find(p=>p.id===id);if(!p)return;
+    download(JSON.stringify(exportBuild(p),null,2),`gc-build-${p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'export'}.json`);return;
+  }
+  if(name==='share-copy') {
+    const input=$('#share-link');if(!input)return;
+    try{await navigator.clipboard.writeText(input.value);toast(s.toastLinkCopied);}
+    catch{input.select?.();toast(s.toastLinkSelect);}
+    return;
+  }
+  if(name==='picker-confirm'||name==='picker-skip') {
+    const config=picker.config();if(!config)return;
+    await config.onConfirm(name==='picker-skip'?[]:picker.selected());return;
+  }
+  if(name==='account-add') {
+    if(demo) return startDialog();
+    const owned=ownedUnitIds(state.profile,catalog);
+    openPicker(s.pickerAccountTitle,{units:units.filter(u=>u.enabled&&isTrackable(u)&&!owned.includes(u.id)),hint:s.pickerAccountHint,confirmLabel:s.btnAdd,
+      onConfirm:async ids=>{closeDialog();if(ids.length)await addToAccount(ids);}});return;
+  }
+  if(name==='account-add-build') {
+    if(demo) return startDialog();
+    const owned=ownedUnitIds(state.profile,catalog);
+    await addToAccount(entriesFor(active()).entries.map(e=>e.unitId).filter(unitId=>!owned.includes(unitId)));return;
+  }
+  if(name==='account-remove') {
+    if(demo) return startDialog();
+    const u=unitById(catalog,id);if(!u||!confirm(s.confirmRemoveUnit(u.name)))return;
+    const next=clone(state.profile);delete next.levels[id];delete next.promotions[id];
+    validateProfile(next,catalog);await commitProfile(next,{full:true});return;
+  }
+  if(name==='account-step') {
+    if(demo) return startDialog();
+    const u=unitById(catalog,id);if(!supportsLevel(u))return;
+    const value=Math.min(levelLimit(u),Math.max(minLevel(u),(state.profile.levels[id]??0)+Number(button.dataset.step)));
+    const next=clone(state.profile);next.levels[id]=value;validateProfile(next,catalog);
+    const input=document.querySelector(`[data-account="level"][data-id="${id}"]`);if(input)input.value=value;
+    await commitProfile(next);return;
+  }
   if(name==='level') {
     const u=unitById(catalog,id);
     if(!supportsLevel(u)) return;
@@ -485,16 +731,30 @@ async function action(name, button) {
     draft.variants[draftKey]?.forEach((r,i)=>r.priority=i+1);render();return;
   }
   if(name==='add-entry') {
-    captureDraft();if(draft.variants[draftKey].length>=100)throw new Error(s.errMaxUnitsInSet);
-    const available=units.filter(u=>u.enabled && !isCoreUnit(u.id) && (editorCategory==='all'||u.kind===editorCategory) && !draft.variants[draftKey].some(e=>e.unitId===u.id) && (()=>{const c=catalog.categories.find(c=>c.id===u.kind);return c.slotLimit===null || draft.variants[draftKey].filter(e=>unitById(catalog,e.unitId)?.kind===u.kind).length<c.slotLimit;})());
-    if(!available.length)throw new Error(editorCategory==='all'?s.errNoAvailableUnitsAll:s.errNoAvailableUnitsCat);
-    const editableCats = catalog.categories.filter(c => !['army', 'castle'].includes(c.id));
-    const cats=editorCategory==='all'?editableCats:editableCats.filter(c=>c.id===editorCategory);
-    showDialog(s.addUnitDialogTitle,`<form id="entry-form"><label>${s.fieldBaseUnit}<select name="unit">${cats.map(c=>{const list=available.filter(u=>u.kind===c.id);return list.length?`<optgroup label="${escape(c.name)}">${options(list,null)}</optgroup>`:'';}).join('')}</select></label><p class="muted">${s.addUnitDialogHint}</p><p class="form-error" role="alert"></p><div class="dialog-actions"><button class="button primary">${s.btnAdd}</button></div></form>`);return;
+    captureDraft();const rows=draft.variants[draftKey];
+    if(rows.length>=100)throw new Error(s.errMaxUnitsInSet);
+    const usedIn=kind=>rows.filter(e=>unitById(catalog,e.unitId)?.kind===kind).length;
+    const limits=Object.fromEntries(catalog.categories.map(c=>[c.id,{used:usedIn(c.id),limit:c.slotLimit}]));
+    const free=units.filter(u=>u.enabled && !isCoreUnit(u.id) && (editorCategory==='all'||u.kind===editorCategory) && !rows.some(e=>e.unitId===u.id));
+    if(!free.some(u=>limits[u.kind].limit===null || limits[u.kind].used<limits[u.kind].limit))throw new Error(editorCategory==='all'?s.errNoAvailableUnitsAll:s.errNoAvailableUnitsCat);
+    openPicker(s.addUnitDialogTitle,{units:free,limits,hint:s.addUnitDialogHint,confirmLabel:s.btnAdd,onConfirm:async ids=>{
+      const list=draft.variants[draftKey],added=[];
+      for(const unitId of ids){
+        const u=unitById(catalog,unitId);
+        if(!u || !u.enabled)throw new Error(s.errSelectEnabledUnit);
+        if(list.some(e=>e.unitId===u.id))throw new Error(s.errUnitAlreadyInSet);
+        const defaultFixedCap = isFixedCapOnlyUnit(u) && supportsLevel(u) && catalog.targetModes.some(m => m.id === 'fixed' && m.enabled);
+        added.push({unitId:u.id,name:u.name,roleId:catalog.roles.find(r=>r.enabled)?.id,promotionId:null,mode:defaultFixedCap ? 'fixed' : (catalog.targetModes.find(m=>m.enabled && ['none','optional'].includes(m.id))?.id ?? 'none'),value:defaultFixedCap ? u.maxLevel : null,priority:list.length+added.length+1,notes:''});
+      }
+      if(list.length+added.length>100)throw new Error(s.errMaxUnitsInSet);
+      validateDeck([...list,...added],catalog);
+      list.push(...added);closeDialog();render();
+    }});return;
   }
   if(name==='snapshot'){
     if(demo){toast(s.toastDemoSnapshot);return startDialog();}
-    if(state.profile.wave===null) {toast(s.toastEnterWaveFirst);return profileDialog();}
+    if(state.profile.wave===null) {toast(s.toastEnterWaveFirst);return go('account');}
+    if(state.snapshots.length>=1000)state.snapshots=thinSnapshots(state.snapshots);
     if(state.snapshots.length>=1000)throw new Error(s.errMaxSnapshots);
     showDialog(s.snapshotDialogTitle,`<form id="snapshot-form"><label>${s.fieldSnapshotLabel}<input name="label" value="${escape(s.defaultSnapshotLabel(fmt(state.profile.wave)))}" maxlength="100" required></label><p class="muted">${s.snapshotDialogHint}</p><div class="dialog-actions"><button class="button primary">${icon('save')} ${s.btnSave}</button></div></form>`);return;
   }
@@ -504,13 +764,34 @@ async function action(name, button) {
   if(name==='clear-corrupt'){if(!confirm(s.confirmClearCorrupt))return;backupPending=true;if(await persist(state,{allowRecovery:true}))corrupt=null;render();return;}
   if(name==='demo'){demo=!demo;page='dashboard';location.hash='dashboard';render();return;}
 }
-document.addEventListener('input',event=>{if(page==='admin')admin.input(event);});
+document.addEventListener('input',event=>{
+  if(event.target.id==='picker-search'){picker.setSearch(event.target.value);return;}
+  // A ratio and the level it means at the current wave are two views of one number.
+  const row=event.target.closest?.('.editor-row'),wave=profile().wave;
+  if(row&&draft&&wave>0){
+    const ratioInput=row.querySelector('[data-field="value"]'),levelInput=row.querySelector('[data-ratio-level]');
+    if(levelInput&&event.target===ratioInput)levelInput.value=Number(ratioInput.value)>0?ratioTarget(wave,Number(ratioInput.value)):'';
+    else if(ratioInput&&event.target===levelInput)ratioInput.value=ratioForLevel(Number(levelInput.value),wave)??'';
+    return;
+  }
+  if(page==='admin')admin.input(event);
+});
+// Enter commits an account field and moves on, like filling a column in a sheet.
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'||!event.target.matches?.('#account-form input'))return;
+  event.preventDefault();
+  const fields=[...document.querySelectorAll('#account-form input')],next=fields[fields.indexOf(event.target)+1];
+  if(next){next.focus();next.select?.();}else event.target.blur();
+});
 document.addEventListener('click',event=>{
+  for(const open of document.querySelectorAll('details.menu[open]'))if(!open.contains(event.target))open.removeAttribute('open');
   if(saveInProgress){event.preventDefault();toast(ui().toastSaveInProgress);return;}
   const adminButton=event.target.closest('[data-admin-action]');if(adminButton){event.preventDefault();if(saveInProgress){toast(ui().toastSaveInProgress);return;}admin.click(adminButton).then(changed=>{if(changed)render();}).catch(err=>{render();toast(err.message);});return;}
 
-  const button=event.target.closest('[data-action],[data-view],[data-filter],[data-editor-category],[data-lang]');
+  const button=event.target.closest('[data-action],[data-view],[data-filter],[data-editor-category],[data-lang],[data-pick],[data-pick-category]');
   if(!button)return;
+  if(button.dataset.pick){picker.toggle(button.dataset.pick,button);return;}
+  if(button.dataset.pickCategory){if(picker.setCategory(button.dataset.pickCategory))showDialog(dialogTitle,picker.body(),true);return;}
   if(button.dataset.lang){switchLanguage(button.dataset.lang);return;}
   if(button.dataset.action)action(button.dataset.action,button).catch(err=>toast(err.message));
   if(button.dataset.view){view=button.dataset.view;render();}
@@ -528,25 +809,13 @@ document.addEventListener('submit',async event=>{
   }
   const data=new FormData(f), s=ui();
   try {
-    if(f.id==='start-form'){
-      const p=clone(state.profile);p.name=String(data.get('name')).trim();p.wave=numberValue(data.get('wave'),{nullable:true,min:1});
-      validateProfile(p,catalog);state.profile=p;demo=false;
-    } else if(f.id==='profile-form'){
-      const p=clone(state.profile);p.name=String(data.get('name')).trim();p.wave=numberValue(data.get('wave'),{nullable:true,min:1});
-      for(const id of Object.keys(p.levels)){if(!supportsLevel(unitById(catalog,id)))delete p.levels[id];}
-      for(const [key,value]of data){if(key.startsWith('level:')){const u=unitById(catalog,key.slice(6));if(supportsLevel(u))p.levels[key.slice(6)]=numberValue(value,{nullable:true,min:minLevel(u),max:levelLimit(u)});}if(key.startsWith('promotion:')){if(value)p.promotions[key.slice(10)]=value;else delete p.promotions[key.slice(10)];}}
-      validateProfile(p,catalog);state.profile=p;demo=false;
-    } else if(f.id==='level-form'){const u=unitById(catalog,f.dataset.id);if(supportsLevel(u)){const p=clone(state.profile);p.levels[f.dataset.id]=numberValue(data.get('level'),{nullable:true,min:minLevel(u),max:levelLimit(u)});if(supportsPromotion(u) && data.get('promotion')!==null){const promotion=data.get('promotion');if(promotion)p.promotions[f.dataset.id]=promotion;else delete p.promotions[f.dataset.id];}validateProfile(p,catalog);state.profile=p;}}
-    else if(f.id==='entry-form'){
-      const u=unitById(catalog,data.get('unit'));
-      if(!u || !u.enabled)throw new Error(s.errSelectEnabledUnit);
-      if(draft.variants[draftKey].some(e=>e.unitId===u.id))throw new Error(s.errUnitAlreadyInSet);
-      const defaultFixedCap = isFixedCapOnlyUnit(u) && supportsLevel(u) && catalog.targetModes.some(m => m.id === 'fixed' && m.enabled);
-      const entry={unitId:u.id,name:u.name,roleId:catalog.roles.find(r=>r.enabled)?.id,promotionId:null,mode:defaultFixedCap ? 'fixed' : (catalog.targetModes.find(m=>m.enabled && ['none','optional'].includes(m.id))?.id ?? 'none'),value:defaultFixedCap ? u.maxLevel : null,priority:draft.variants[draftKey].length+1,notes:''};
-      validateDeck([...draft.variants[draftKey],entry],catalog);
-      draft.variants[draftKey].push(entry);
-      $('#modal').close();render();return;
-    } else if(f.id==='snapshot-form'){
+    if(f.id==='wizard-form'){
+      if(!onboarding.isOpen())return;
+      if(onboarding.submit(data))await finishOnboarding();else showWizard();
+      return;
+    }
+    if(f.id==='level-form'){const u=unitById(catalog,f.dataset.id);if(supportsLevel(u)){const p=clone(state.profile);p.levels[f.dataset.id]=numberValue(data.get('level'),{nullable:true,min:minLevel(u),max:levelLimit(u)});if(supportsPromotion(u) && data.get('promotion')!==null){const promotion=data.get('promotion');if(promotion)p.promotions[f.dataset.id]=promotion;else delete p.promotions[f.dataset.id];}validateProfile(p,catalog);state.profile=p;touchHistory();}}
+    else if(f.id==='snapshot-form'){
       const label=data.get('label').trim();if(!label)throw new Error(s.errEnterSnapshotLabel);
       state.snapshots.push({id:createId(),label,createdAt:new Date().toISOString(),profile:clone(state.profile),preset:clone(active()),catalog:clone(catalog)});
     } else return;
@@ -556,10 +825,24 @@ document.addEventListener('submit',async event=>{
 document.addEventListener('change',async event=>{
   const el=event.target, s=ui();
   try{
+    if(el.dataset?.account){await accountChange(el);return;}
     if (page === 'equipment' && equipmentEditor.change(event)) { render(); return; }
     if(page==='admin'){if(await admin.change(event))render();return;}
     if(el.id==='preset-select'){if(saveInProgress){render();return;}state.activePreset=el.value;await persist();render();}
-    if(el.id==='sort-select'){sort=el.value;render();}
+    if(el.id==='sort-select'){sort=el.value;refreshLive();}
+    if(el.id==='build-import'){
+      const file=el.files[0];el.value='';if(!file)return;
+      offerBuild(await readJsonFile(file));
+    }
+    if(el.id==='wizard-import'){
+      const file=el.files[0];if(!file||!onboarding.isOpen())return;
+      try{
+        const build=await readJsonFile(file);
+        importBuild(build,catalog,{id:'custom-preview',today:today()});
+        onboarding.setImported(build);
+      }catch(err){onboarding.setImported(null,err.message);}
+      showWizard();
+    }
     if(el.id==='compare-a'||el.id==='compare-b'){if(el.id==='compare-a')compareA=el.value;else compareB=el.value;render();}
     if(el.dataset.field==='mode'||el.dataset.field==='unitId'){captureDraft();render();}
     if(el.id==='import-file'){
@@ -584,20 +867,21 @@ document.addEventListener('drop',e=>{
 document.addEventListener('dragend',()=>{dragIndex=null;document.querySelectorAll('.dragging').forEach(e=>e.classList.remove('dragging'));});
 window.addEventListener('hashchange',()=>{
   if(saveInProgress){location.hash=page;return;}
-  const next=location.hash.slice(1);if(!['dashboard','presets','equipment','history','sources','data','admin'].includes(next))return;
+  if(handleBuildLink())return;
+  const next=location.hash.slice(1);if(!ROUTES.includes(next)||next===page)return;
   if(page==='equipment' && next!=='equipment') { if(equipmentEditor.hasChanges() && !confirm(equipmentText().leave)){location.hash='equipment';return;} equipmentEditor.discard(); }
   if(page==='admin'&&admin.hasChanges()&&next!=='admin'){if(!confirm(ui().confirmLeaveAdmin)){location.hash='admin';return;}admin.discard();}
   if(page==='presets'&&draft&&next!=='presets'){if(!confirm(ui().confirmLeaveEditor)){location.hash='presets';return;}draft=null;}
   page=next;render();window.scrollTo(0,0);
 });
-window.addEventListener('beforeunload',e=>{if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||storageError||saveInProgress){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||storageError||saveInProgress||quietSave){e.preventDefault();e.returnValue='';}});
 // Events are hints: read the actual latest value instead of adopting a queued,
 // potentially obsolete event. Dirty editors and failed writes keep their state.
 window.addEventListener('storage',e=>{
   if(e.key===LANG_STORAGE_KEY&&e.newValue){switchLanguage(e.newValue);return;}
   if(e.key!==KEY&&e.key!==null)return;
   const s = ui();
-  if(saveInProgress){saveConflict=true;storageError=s.saveConflictBody;toast(storageError);return;}
+  if(saveInProgress||quietSave){saveConflict=true;storageError=s.saveConflictBody;toast(storageError);return;}
   if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||$('#modal').open||storageError){
     if(draft)captureDraft();
     if(page==='equipment')equipmentEditor.capture();
@@ -650,7 +934,10 @@ async function init(){
       }
     } else demo=true;
   } catch {storageError=ui().toastStorageBlocked;}
-  const hash=location.hash.slice(1);if(['dashboard','presets','equipment','history','sources','data','admin'].includes(hash))page=hash;
+  const hash=location.hash.slice(1);if(ROUTES.includes(hash))page=hash;
   render();
+  if(corrupt===null)handleBuildLink();
+  // Offline support needs a secure context (HTTPS or localhost); plain-HTTP LAN previews simply skip it.
+  if(window.isSecureContext&&window.navigator?.serviceWorker)window.navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 init().catch(err=>{$('#app').innerHTML=`<div class="loading"><strong>${escape(ui().loadFailedTitle)}</strong><span>${escape(err.message)}</span><p>${escape(ui().loadFailedHint)}</p></div>`;});

@@ -28,10 +28,10 @@ async function withApp(raw,run,{locks={request:async(_name,_options,callback)=>c
   globalThis.fetch=async url=>({ok:true,json:async()=>JSON.parse(await readFile(new URL(`../dist/${url.replace('./','')}`,import.meta.url),'utf8'))});
   const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
   const click=async dataset=>{const button={dataset};for(const handler of handlers.click??[])handler({target:{closest:selector=>selector.includes('data-admin-action')?(dataset.adminAction?button:null):dataset.adminAction?null:button},preventDefault(){}});await tick();};
+  const editAccount=async(account,value,id)=>{for(const handler of handlers.change??[])await handler({target:{dataset:{account,id},value:String(value)}});};
   const submitProfile=async(name,wave,levels={})=>{
-    globalThis.FormData=class {get(key){return key==='name'?name:key==='wave'?String(wave):null;}*[Symbol.iterator](){for(const [id,level]of Object.entries(levels))yield['level:'+id,String(level)];}};
-    try {for(const handler of handlers.submit??[])await handler({target:{id:'profile-form',querySelector:()=>null},preventDefault(){}});}
-    finally {globalThis.FormData=saved.FormData;}
+    await editAccount('name',name);await editAccount('wave',wave);
+    for(const [id,level]of Object.entries(levels))await editAccount('level',level,id);
   };
   const exportData=async()=>{download=undefined;await click({action:'export'});assert(download,'export should trigger a file download');return download;};
   const route=async page=>{location.hash='#'+page;windowHandlers.hashchange();await tick();};
@@ -39,7 +39,7 @@ async function withApp(raw,run,{locks={request:async(_name,_options,callback)=>c
     await import(`../dist/app.js?save-ui-${++sequence}`);
     for(let i=0;i<100&&!nodes['#page-content'].innerHTML;i++)await tick();
     assert.doesNotMatch(nodes['#app'].innerHTML,/Could not load GC Planner/);
-    await run({storage,nodes,handlers,windowHandlers,click,submitProfile,exportData,route,tick});
+    await run({storage,nodes,handlers,windowHandlers,click,submitProfile,editAccount,exportData,route,tick});
   } finally {
     timers.forEach(clearTimeout);globalThis.setTimeout=realSetTimeout;
     for(const key of keys)if(saved[key]===undefined)delete globalThis[key];else globalThis[key]=saved[key];
@@ -49,7 +49,7 @@ async function withApp(raw,run,{locks={request:async(_name,_options,callback)=>c
 test('dirty-tab conflict protects the remote save, exports local edits and requires explicit reload',async()=>{
   const raw=serializeBackup(fresh());
   await withApp(raw,async({storage,nodes,windowHandlers,click,submitProfile,exportData})=>{
-    await click({action:'profile'});
+    await click({action:'level',id:'castle'}); // an open dialog makes this tab dirty
     const remote=fresh();remote.profile.name='Remote';remote.profile.wave=2000;remote.profile.levels.zeus=3000;remote.saveRevision='remote-1';
     const remoteRaw=serializeBackup(remote);storage.set(SAVE_KEY,remoteRaw);
     windowHandlers.storage({key:SAVE_KEY,newValue:remoteRaw});
@@ -129,21 +129,45 @@ test('invalid import never replaces the original browser save',async()=>{
   });
 });
 
-test('a delayed save warns on tab close and rejects duplicate submissions',async()=>{
+test('a delayed inline save warns on tab close and keeps edits typed meanwhile',async()=>{
   let release;
   const locks={request:(_name,_options,callback)=>new Promise(resolve=>{release=()=>resolve(callback());})};
-  await withApp(serializeBackup(fresh()),async({storage,windowHandlers,submitProfile})=>{
-    const pending=submitProfile('First save',1234,{thor:5000});
+  await withApp(serializeBackup(fresh()),async({storage,windowHandlers,editAccount,tick})=>{
+    const first=editAccount('name','First save');await tick();
     assert.equal(typeof release,'function');
     let prevented=false;
     windowHandlers.beforeunload({preventDefault(){prevented=true;}});
     assert.equal(prevented,true);
-    await submitProfile('Duplicate',9999,{thor:9999});
-    release();await pending;
+    // The second edit lands in memory while the first write still holds the lock.
+    const second=editAccount('level','5000','thor');await tick();
+    assert.equal(JSON.parse(storage.get(SAVE_KEY)).profile.name,'Initial');
+    let commit=release;release=undefined;commit();await tick();
+    assert.equal(typeof release,'function','the queued edit needs its own write');
+    assert.equal(JSON.parse(storage.get(SAVE_KEY)).profile.name,'First save');
+    commit=release;commit();await Promise.all([first,second]);
     const saved=JSON.parse(storage.get(SAVE_KEY));
     assert.equal(saved.profile.name,'First save');assert.equal(saved.profile.levels.thor,5000);
     prevented=false;windowHandlers.beforeunload({preventDefault(){prevented=true;}});
     assert.equal(prevented,false);
+  },{locks});
+});
+
+test('a delayed dialog save rejects duplicate submissions',async()=>{
+  let release;
+  const locks={request:(_name,_options,callback)=>new Promise(resolve=>{release=()=>resolve(callback());})};
+  await withApp(serializeBackup(fresh()),async({storage,handlers,windowHandlers})=>{
+    const submitLevel=async level=>{
+      globalThis.FormData=class {get(key){return key==='level'?String(level):null;}};
+      for(const handler of handlers.submit??[])await handler({target:{id:'level-form',dataset:{id:'thor'},querySelector:()=>null},preventDefault(){}});
+    };
+    const pending=submitLevel(5000);
+    assert.equal(typeof release,'function');
+    let prevented=false;
+    windowHandlers.beforeunload({preventDefault(){prevented=true;}});
+    assert.equal(prevented,true);
+    await submitLevel(9999);
+    release();await pending;
+    assert.equal(JSON.parse(storage.get(SAVE_KEY)).profile.levels.thor,5000);
   },{locks});
 });
 

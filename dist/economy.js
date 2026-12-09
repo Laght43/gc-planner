@@ -74,7 +74,7 @@ export function withGoldCosts(rows, catalog) {
     const unit = catalog.units.find(u => u.id === row.unitId);
     const goldUnit = supportsGoldCost(unit) && (row.mode === 'ratio' || row.mode === 'fixed');
     const known = goldUnit && row.current !== null && row.target !== null;
-    return { ...row, goldUnit, goldCost: known ? rangeGoldCost(row.current, row.target, unit.kind) : null,
+    return { ...row, goldUnit, goldKind: goldUnit ? unit.kind : null, goldCost: known ? rangeGoldCost(row.current, row.target, unit.kind) : null,
       goldEstimate: known && row.target > row.current && isLowLevelEstimate(Math.max(1, row.current), unit.kind) };
   });
 }
@@ -84,4 +84,92 @@ export function goldSummary(rows) {
   const counted = rows.filter(r => r.goldUnit && !r.promotionMismatch && !r.targetAboveCap);
   return { total: counted.reduce((sum, r) => sum + (r.goldCost ?? 0), 0), units: counted.length,
     complete: counted.every(r => r.goldCost !== null), estimate: counted.some(r => r.goldEstimate) };
+}
+
+const GOLD_SUFFIXES = [
+  [1e12, ['t', 'т', 'трлн', 'trn']],
+  [1e9, ['b', 'bn', 'б', 'млрд']],
+  [1e6, ['m', 'mil', 'mln', 'м', 'млн']],
+  [1e3, ['k', 'к', 'тис']]
+];
+export const MAX_GOLD = 1e18;
+/** Reads gold the way players write it: "350M", "1.2b", "1,5 млрд", "250 000". Empty input is null; nonsense is NaN. */
+export function parseGold(input) {
+  const text = String(input ?? '').trim().toLowerCase().replace(/[\s\u00a0\u202f_']/g, '').replace(/\.$/, '');
+  if (!text) return null;
+  const match = /^(\d+(?:[.,]\d+)*)([a-zа-яіїє]*)$/.exec(text);
+  if (!match) return NaN;
+  let digits = match[1];
+  // "1,234,567" and "1.234.567" are grouped thousands; a single separator is a decimal point.
+  if (/^\d{1,3}(?:[.,]\d{3}){2,}$/.test(digits) || (!match[2] && /^\d{1,3}[.,]\d{3}$/.test(digits))) digits = digits.replace(/[.,]/g, '');
+  else if ((digits.match(/[.,]/g) ?? []).length > 1) return NaN;
+  const scale = match[2] ? GOLD_SUFFIXES.find(([, names]) => names.includes(match[2]))?.[0] : 1;
+  const value = Math.round(Number(digits.replace(',', '.')) * (scale ?? NaN));
+  return Number.isFinite(value) && value >= 0 && value <= MAX_GOLD ? value : NaN;
+}
+/** Shortest exact text for an amount, e.g. 350000000 -> "350M"; falls back to plain digits. */
+export function formatGold(value) {
+  if (value === null || value === undefined) return '';
+  for (const [scale, [name]] of GOLD_SUFFIXES) {
+    const scaled = value / scale;
+    if (scaled >= 1 && scaled < 1000 && Number.isInteger(Math.round(scaled * 1000)) && Math.abs(Math.round(scaled * 1000) / 1000 * scale - value) < 0.5) return `${Math.round(scaled * 1000) / 1000}${name.toUpperCase()}`;
+  }
+  return String(value);
+}
+/** Highest level between `from` and `to` that `gold` pays for. */
+export function affordableLevel(from, to, kind, gold) {
+  let low = Math.max(1, Math.trunc(from)), high = Math.max(low, Math.trunc(to));
+  const start = low;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (rangeGoldCost(start, mid, kind) <= gold) low = mid; else high = mid - 1;
+  }
+  return low;
+}
+/**
+ * Splits a gold budget across the open gold targets of a build.
+ * 'gap' lifts the units furthest behind until they are level with the rest,
+ * 'priority' follows the build order, 'cheapest' closes as many targets as possible.
+ */
+export function planBudget(rows, gold, strategy = 'gap') {
+  const open = rows.filter(r => r.goldUnit && r.goldCost > 0 && !r.promotionMismatch && !r.targetAboveCap);
+  const needed = open.reduce((sum, r) => sum + r.goldCost, 0);
+  const budget = Number.isFinite(gold) && gold > 0 ? gold : 0;
+  const levels = new Map(open.map(r => [r.unitId, Math.max(1, r.current)]));
+  const costOf = (r, to) => rangeGoldCost(r.current, to, r.goldKind);
+  const spentNow = () => open.reduce((sum, r) => sum + costOf(r, levels.get(r.unitId)), 0);
+  const byGap = (a, b) => a.progress - b.progress || a.priority - b.priority;
+  if (budget >= needed) for (const r of open) levels.set(r.unitId, r.target);
+  else if (strategy === 'gap') {
+    const levelAt = (r, share) => Math.max(Math.max(1, r.current), Math.min(r.target, Math.floor(share * r.target)));
+    let low = 0, high = 1;
+    for (let i = 0; i < 60; i++) {
+      const mid = (low + high) / 2;
+      if (open.reduce((sum, r) => sum + costOf(r, levelAt(r, mid)), 0) <= budget) low = mid; else high = mid;
+    }
+    for (const r of open) levels.set(r.unitId, levelAt(r, low));
+    // Whole levels leave change; hand it to whoever is still furthest behind.
+    let left = budget - spentNow();
+    for (let guard = 0; guard < 100000; guard++) {
+      const next = open.filter(r => levels.get(r.unitId) < r.target && stepGoldCost(levels.get(r.unitId), r.goldKind) <= left)
+        .sort((a, b) => levels.get(a.unitId) / a.target - levels.get(b.unitId) / b.target || a.priority - b.priority)[0];
+      if (!next) break;
+      left -= stepGoldCost(levels.get(next.unitId), next.goldKind);
+      levels.set(next.unitId, levels.get(next.unitId) + 1);
+    }
+  } else {
+    let left = budget;
+    for (const r of [...open].sort(strategy === 'cheapest' ? (a, b) => a.goldCost - b.goldCost || a.priority - b.priority : (a, b) => a.priority - b.priority)) {
+      const to = affordableLevel(r.current, r.target, r.goldKind, left);
+      levels.set(r.unitId, to);
+      left -= costOf(r, to);
+    }
+  }
+  const order = strategy === 'cheapest' ? (a, b) => a.goldCost - b.goldCost || a.priority - b.priority : strategy === 'priority' ? (a, b) => a.priority - b.priority : byGap;
+  const items = [...open].sort(order).map(r => {
+    const from = Math.max(1, r.current), to = levels.get(r.unitId);
+    return { unitId: r.unitId, name: r.name, from: r.current, to, levels: to - from, target: r.target, cost: costOf(r, to), reachesTarget: to >= r.target };
+  }).filter(item => item.levels > 0);
+  const spent = items.reduce((sum, item) => sum + item.cost, 0);
+  return { items, spent, left: budget - spent, budget, needed, covered: budget >= needed, units: open.length };
 }
