@@ -25,7 +25,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.match(nodes['#page-content'].innerHTML,/Your castle\. Your next step\./);
     assert.match(nodes['#app'].innerHTML,/data-lang="en"[^>]*class="selected"/);
     const navigation=nodes['#app'].innerHTML.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
-    for(const id of ['dashboard','account','presets','equipment','history'])assert.match(navigation,new RegExp(`href="#${id}"`));
+    for(const id of ['dashboard','account','presets','history'])assert.match(navigation,new RegExp(`href="#${id}"`));
     // Reference pages live in the settings menu, not in the main navigation.
     assert.doesNotMatch(navigation,/href="#(data|admin|sources)"/);
     const menu=nodes['#app'].innerHTML.match(/<details class="menu">([\s\S]*?)<\/details>/)[1];
@@ -172,13 +172,23 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.equal(cappedSave.profile.promotions['white-mage'],'pure-wizard');
 
     await click({action:'close-modal'});
+    // The old equipment page link lands on the account, where gear is shown and edited.
     await route('equipment');
-    assert.match(nodes['#page-content'].innerHTML,/<h1>Equipment<\/h1>/);
-    assert.match(nodes['#page-content'].innerHTML,/name="unlocked"/); // TA is first in the active build.
+    assert.equal(globalThis.location.hash,'account');
+    await route('account');
+    assert.doesNotMatch(nodes['#app'].innerHTML,/href="#equipment"/);
+    assert.match(nodes['#page-content'].innerHTML,/class="gear-summary gear-empty" data-action="open-equipment" data-id="town-archers"/);
+    assert.match(nodes['#page-content'].innerHTML,/class="gear-summary gear-empty" data-action="open-equipment" data-id="archer"/);
+    await click({action:'open-equipment',id:'town-archers'});
+    assert.equal(nodes['#modal'].open,true);
+    assert.match(nodes['#modal'].innerHTML,/Town Archers: equipment/);
+    assert.match(nodes['#modal'].innerHTML,/name="unlocked"/);
+    await click({action:'close-modal'});
+    assert.equal(nodes['#modal'].open,false);
     // Edit Archer using the real app handlers and persist both slots.
-    for(const f of handlers.change??[])await f({target:{id:'equipment-unit',value:'archer'}});
+    await click({action:'open-equipment',id:'archer'});
     await click({action:'equipment-add-item',slot:'weapon'});
-    let equipmentHtml=nodes['#page-content'].innerHTML;
+    let equipmentHtml=nodes['#modal'].innerHTML;
     assert.doesNotMatch(equipmentHtml,/name="(?:weapon|accessory):type"/);
     assert.match(equipmentHtml,/name="weapon:rarity"/);
     assert.match(equipmentHtml,/name="weapon:level" type="number" min="0" max="100" step="1" value=""/);
@@ -191,20 +201,23 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     await click({action:'equipment-add-line',slot:'weapon'});
     equipmentFields.set('weapon:stat:1','cooldown-percent');equipmentFields.set('weapon:value:1','5.5');
     await click({action:'equipment-add-item',slot:'accessory'});
-    assert.doesNotMatch(nodes['#page-content'].innerHTML,/name="(?:weapon|accessory):type"/);
-    assert.doesNotMatch(nodes['#page-content'].innerHTML,/value="jewelry"/);
+    assert.doesNotMatch(nodes['#modal'].innerHTML,/name="(?:weapon|accessory):type"/);
+    assert.doesNotMatch(nodes['#modal'].innerHTML,/value="jewelry"/);
     equipmentFields.set('accessory:rarity','B');equipmentFields.set('accessory:level','0');
     await click({action:'equipment-add-line',slot:'accessory'});
     equipmentFields.set('accessory:stat:0','damage-flat');equipmentFields.set('accessory:value:0','100');
     for(const f of handlers.change??[])await f({target:{hasAttribute:key=>key==='data-equipment-refresh'}});
-    assert.match(nodes['#page-content'].innerHTML,/name="accessory:value:0" type="number" min="1" max="1000000000" step="1" value="100"/);
+    assert.match(nodes['#modal'].innerHTML,/name="accessory:value:0" type="number" min="1" max="1000000000" step="1" value="100"/);
     // Translation keeps the unsaved numeric values and stable IDs.
     await click({lang:'uk'});
-    assert.match(nodes['#page-content'].innerHTML,/<h1>Спорядження<\/h1>/);
-    assert.match(nodes['#page-content'].innerHTML,/value="7.5"/);
+    assert.match(nodes['#modal'].innerHTML,/Archer: спорядження/);
+    assert.match(nodes['#modal'].innerHTML,/value="7.5"/);
     await click({lang:'en'});
     for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
+    assert.equal(nodes['#modal'].open,false);
+    assert.match(nodes['#page-content'].innerHTML,/<b class="rarity rarity-S">S<\/b>Weapon · lvl 100/);
+    assert.match(nodes['#page-content'].innerHTML,/<b class="rarity rarity-B">B<\/b>Accessory · lvl 0/);
     let gearSave=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(Object.hasOwn(gearSave.profile.equipment.archer.weapon,'type'),false);
     assert.equal(gearSave.profile.equipment.archer.weapon.level,100);
@@ -213,56 +226,61 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.deepEqual(gearSave.profile.equipment.archer.weapon.lines,[{statId:'critical-chance',value:7.5},{statId:'cooldown-percent',value:5.5}]);
     assert.equal(gearSave.profile.equipment.archer.accessory.lines[0].value,100);
     // An invalid downgrade must not replace the saved equipment or drop lines.
+    await click({action:'open-equipment',id:'archer'});
     equipmentFields.set('weapon:rarity','B');
     for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
-    assert.match(nodes['#page-content'].innerHTML,/Invalid equipment/);
+    assert.match(nodes['#modal'].innerHTML,/Invalid equipment/);
     gearSave=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(gearSave.profile.equipment.archer.weapon.rarity,'S');
     delete nodes['#equipment-form'];globalThis.FormData=realFormData;
     await click({action:'equipment-discard'});
+    assert.equal(nodes['#modal'].open,false);
+    await click({action:'open-equipment',id:'archer'});
     // U keeps a separate unique property, not a fourth normal bonus.
     nodes['#equipment-form']={};globalThis.FormData=class{get(k){return equipmentFields.get(k)??null;}};
     equipmentFields.set('weapon:rarity','U');
     for(const f of handlers.change??[])await f({target:{hasAttribute:key=>key==='data-equipment-refresh'}});
-    assert.match(nodes['#page-content'].innerHTML,/name="weapon:unique-stat"/);
-    assert.match(nodes['#page-content'].innerHTML,/value="u-thunder-hammer-percent"/);
-    assert.match(nodes['#page-content'].innerHTML,/value="u-thunder-hammer-count"/);
+    assert.match(nodes['#modal'].innerHTML,/name="weapon:unique-stat"/);
+    assert.match(nodes['#modal'].innerHTML,/value="u-thunder-hammer-percent"/);
+    assert.match(nodes['#modal'].innerHTML,/value="u-thunder-hammer-count"/);
     equipmentFields.set('weapon:unique-stat','u-thor-targets-air');
     for(const f of handlers.change??[])await f({target:{hasAttribute:key=>key==='data-equipment-refresh'}});
-    assert.match(nodes['#page-content'].innerHTML,/Fixed effect/);
-    assert.doesNotMatch(nodes['#page-content'].innerHTML,/name="weapon:unique-value"/);
+    assert.match(nodes['#modal'].innerHTML,/Fixed effect/);
+    assert.doesNotMatch(nodes['#modal'].innerHTML,/name="weapon:unique-value"/);
     for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
     gearSave=JSON.parse(storage.get('gc-planner:v1'));
     assert.deepEqual(gearSave.profile.equipment.archer.weapon.unique,{statId:'u-thor-targets-air',value:true});
+    await click({action:'open-equipment',id:'archer'});
     equipmentFields.set('weapon:unique-stat','u-mp-steal');
     for(const f of handlers.change??[])await f({target:{hasAttribute:key=>key==='data-equipment-refresh'}});
-    assert.match(nodes['#page-content'].innerHTML,/name="weapon:unique-value" type="number" min="0.000001" max="1"/);
+    assert.match(nodes['#modal'].innerHTML,/name="weapon:unique-value" type="number" min="0.000001" max="1"/);
     equipmentFields.set('weapon:unique-value','1.01');
     for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
-    assert.match(nodes['#page-content'].innerHTML,/Invalid equipment/);
+    assert.match(nodes['#modal'].innerHTML,/Invalid equipment/);
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.equipment.archer.weapon.unique.value,true);
     equipmentFields.set('weapon:unique-value','0.7');
     await click({lang:'uk'});
-    assert.match(nodes['#page-content'].innerHTML,/Унікальна властивість/);
-    assert.match(nodes['#page-content'].innerHTML,/value="0.7"/);
+    assert.match(nodes['#modal'].innerHTML,/Унікальна властивість/);
+    assert.match(nodes['#modal'].innerHTML,/value="0.7"/);
     await click({lang:'en'});
     for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.equipment.archer.weapon.unique.value,0.7);
     delete nodes['#equipment-form'];globalThis.FormData=realFormData;
     // Orbs use the same save flow, with level gating and unique ownership.
-    assert.match(nodes['#page-content'].innerHTML,/name="orb:id"[^>]*disabled/);
+    await click({action:'open-equipment',id:'archer'});
+    assert.match(nodes['#modal'].innerHTML,/name="orb:id"[^>]*disabled/);
     await editAccount([['level:archer','10000'],['level:thor','10000']]);
-    await route('dashboard');await route('equipment');
-    for(const f of handlers.change??[])await f({target:{id:'equipment-unit',value:'archer'}});
+    await click({action:'close-modal'});
+    await click({action:'open-equipment',id:'archer'});
     nodes['#equipment-form']={};
     globalThis.FormData=class{get(k){return equipmentFields.get(k)??null;}};
     equipmentFields.set('orb:id','power');
     for(const f of handlers.change??[])await f({target:{hasAttribute:key=>key==='data-equipment-refresh'}});
-    assert.match(nodes['#page-content'].innerHTML,/name="orb:value:damage"[^>]*min="10" max="20"/);
+    assert.match(nodes['#modal'].innerHTML,/name="orb:value:damage"[^>]*min="10" max="20"/);
     equipmentFields.set('orb:value:damage','20.1');
     for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.orbs,undefined);
@@ -276,8 +294,9 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     globalThis.FormData=realFormData;
     assert.match(levelError,/10,000/);
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.levels.archer,10000);
-    for(const f of handlers.change??[])await f({target:{id:'equipment-unit',value:'thor'}});
-    assert.match(nodes['#page-content'].innerHTML,/<option value="power"[^>]*disabled[^>]*>[^<]*Equipped by: Archer/);
+    await click({action:'open-equipment',id:'thor'});
+    assert.match(nodes['#modal'].innerHTML,/<option value="power"[^>]*disabled[^>]*>[^<]*Equipped by: Archer/);
+    await click({action:'close-modal'});
     await route('dashboard');
     assert.match(nodes['#page-content'].innerHTML,/data-action="open-equipment" data-id="archer"/);
     for(const page of ['history','sources','data','admin']){await route(page);assert(nodes['#page-content'].innerHTML.length>100);if(page==='data'){assert.match(nodes['#app'].innerHTML,/href="#data"[^>]*aria-current="page"/);assert.match(nodes['#page-content'].innerHTML,/id="import-file"/);assert.match(nodes['#page-content'].innerHTML,/data-action="export"/);}}

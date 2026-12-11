@@ -97,6 +97,7 @@ export function syncCatalog(target, base) {
 
 const msg = (en, uk) => getLang() === 'uk' ? uk : en;
 const ALIASES = { 'death-worm': 'worm', 'ice-sorcerer': 'ice-sorceress' };
+const aliasOf = id => typeof id === 'string' && Object.hasOwn(ALIASES, id) ? ALIASES[id] : undefined;
 const record = value => value && typeof value === 'object' && !Array.isArray(value);
 const migrationError = id => new Error(getLang() === 'uk'
   ? `Конфлікт старих записів ${id}. Оригінал збережено; узгодьте записи перед імпортом.`
@@ -128,17 +129,17 @@ function migrateAliases(profile, presets, catalog, remember) {
   for (const preset of presets) {
     if (!record(preset?.variants)) continue;
     for (const [key, rows] of Object.entries(preset.variants)) {
-      if (!Array.isArray(rows) || !rows.some(row => ALIASES[row?.unitId])) continue;
+      if (!Array.isArray(rows) || !rows.some(row => aliasOf(row?.unitId))) continue;
       // Preserve all original targets if alias folding combines two rows.
       preset.legacyVariants ??= clone(preset.variants);
       const result = [];
       for (const row of rows) {
-        const id = ALIASES[row?.unitId] ?? row?.unitId;
+        const id = aliasOf(row?.unitId) ?? row?.unitId;
         if (result.some(entry => entry.unitId === id)) {
           remember(msg(`Merged duplicate target ${id}; original targets retained in legacyVariants.`, `Об’єднано повторну ціль ${id}; початкові цілі збережено в legacyVariants.`));
           continue;
         }
-        result.push(ALIASES[row?.unitId] ? { ...row, unitId: id } : row);
+        result.push(aliasOf(row?.unitId) ? { ...row, unitId: id } : row);
       }
       preset.variants[key] = result.map((row, index) => ({ ...row, priority: index + 1 }));
     }

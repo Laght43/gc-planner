@@ -82,7 +82,7 @@ export function migrateV1(input, defaultCatalog) {
   assert(state.schemaVersion === 1, msg('Expected v1 backup.', 'Очікується резервна копія v1.'));
   const remember = note => { if (!notes.includes(note)) notes.push(note); };
   function ensureUnit(id, name = id, promotion = '') {
-    const [baseId, aliasPromotion] = LEGACY_ALIASES[id] ?? [id,null];
+    const [baseId, aliasPromotion] = (Object.hasOwn(LEGACY_ALIASES, id) ? LEGACY_ALIASES[id] : null) ?? [id,null];
     let u = unitById(catalog, baseId);
     if (!u) {
       u = {id:baseId,name,kind:promotion ? 'hero' : 'unclassified',enabled:true,maxLevel:null,currencyId:null,promotions:[],icon:'target',color:'teal',notes:msg('Migrated from legacy save; check category.', 'Перенесено зі старого збереження; перевірте категорію.')};

@@ -83,7 +83,7 @@ export function ensureCoreEntries(entries = [], catalog = null) {
 export function entriesFor(preset, dh = null) {
   if (dh === null) return { entries: preset.variants.general ?? Object.values(preset.variants)[0] ?? [], specific: false };
   const specific = Object.hasOwn(preset.variants, String(dh));
-  return { entries: preset.variants[String(dh)] ?? preset.variants.general ?? [], specific };
+  return { entries: (specific ? preset.variants[String(dh)] : null) ?? (Object.hasOwn(preset.variants, 'general') ? preset.variants.general : null) ?? [], specific };
 }
 /** Target level of a ratio goal: the product rounded up, tolerant of floating-point noise. */
 export function ratioTarget(wave, ratio) {
@@ -160,7 +160,7 @@ export function validateProfile(profile, catalog = null) {
   if (profile.wave !== null && typeof profile.wave !== 'number') throw new Error(msg('Wave must be a number.', 'Wave має бути числом.'));
   numberValue(profile.wave, { nullable: true, min: 1 });
   if (!profile.levels || Array.isArray(profile.levels) || typeof profile.levels !== 'object' ||
-      Object.keys(profile.levels).length > 500 || !profile.promotions || typeof profile.promotions !== 'object' || Array.isArray(profile.promotions))
+      Object.keys(profile.levels).length > 500 || !profile.promotions || Object.keys(profile.promotions).length > 500 || typeof profile.promotions !== 'object' || Array.isArray(profile.promotions))
     throw new Error(msg('Invalid levels or promotions.', 'Некоректні рівні або promotions.'));
   for (const [id, level] of Object.entries(profile.levels)) {
     if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || ['constructor', 'prototype'].includes(id)) throw new Error(msg('Invalid unit ID.', 'Некоректний ID юніта.'));
@@ -170,7 +170,7 @@ export function validateProfile(profile, catalog = null) {
     numberValue(level, { nullable: true, min: minLevel(u), max: levelLimit(u) });
   }
   for (const [id, promotion] of Object.entries(profile.promotions)) {
-    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || typeof promotion !== 'string' || promotion.length > 100) throw new Error(msg('Invalid promotion.', 'Некоректний promotion.'));
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || ['constructor', 'prototype'].includes(id) || typeof promotion !== 'string' || promotion.length > 100) throw new Error(msg('Invalid promotion.', 'Некоректний promotion.'));
     if(catalog && (!supportsPromotion(unitById(catalog,id)) || !promotionById(unitById(catalog,id),promotion))) throw new Error(msg(`Promotion ${promotion} does not belong to unit ${id}.`, `Promotion ${promotion} не належить юніту ${id}.`));
   }
   // Optional planning inputs; absent in saves made before v0.3.
@@ -207,11 +207,13 @@ export function thinSnapshots(snapshots, now = new Date(), keepDays = 60) {
 export function recordAutoSnapshot(state, { preset, label, id, now = new Date() }) {
   const profile = state.profile;
   if (profile.wave === null || profile.wave === undefined) return null;
-  const latest = latestSnapshot(state.snapshots);
-  if (latest?.auto && sameLocalDay(new Date(latest.createdAt), now)) {
-    Object.assign(latest, { label, createdAt: now.toISOString(), profile: clone(profile), preset: clone(preset) });
+  // One automatic snapshot per day, even when a manual one was saved after it.
+  const todays = latestSnapshot(state.snapshots.filter(s => s.auto && sameLocalDay(new Date(s.createdAt), now)));
+  if (todays) {
+    Object.assign(todays, { label, createdAt: now.toISOString(), profile: clone(profile), preset: clone(preset) });
     return 'updated';
   }
+  const latest = latestSnapshot(state.snapshots);
   if (latest && sameProgress(latest.profile, profile)) return null;
   state.snapshots = thinSnapshots(state.snapshots, now);
   if (state.snapshots.length >= 1000) return null;

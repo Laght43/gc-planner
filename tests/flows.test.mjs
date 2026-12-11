@@ -192,3 +192,32 @@ test('a ratio target can be typed as the level it means at the current wave', as
     assert.equal(ratio.value, '');
   });
 });
+
+test('build editor: ↑/↓ move a unit past its visible neighbour, never into the hidden core rows', async () => {
+  const state = account();
+  const row = (unitId, priority) => ({ unitId, name: catalog.units.find(u => u.id === unitId).name, priority, roleId: catalog.roles.find(r => r.enabled).id, promotionId: null, mode: 'none', value: null, notes: '' });
+  const preset = { id: 'custom-order', name: 'Order', version: '1.0.0', description: '', status: 'custom', updated: '2026-12-01', sourceIds: [], changelog: [],
+    variants: { general: [row('town-archers', 1), row('castle', 2), row('archer', 3), row('lightning-tower', 4), row('zeus', 5)] } };
+  state.customPresets.push(preset); state.activePreset = preset.id;
+  await withApp(serializeBackup(state), async app => {
+    await app.click({ action: 'edit-preset', id: 'custom-order' });
+    const order = () => [...app.page().matchAll(/data-action="move-up" data-index="(\d+)" data-target="(\d*)"/g)].map(m => [Number(m[1]), m[2]]);
+    // The first deck row cannot move up into Castle.
+    assert.match(app.page(), /data-action="move-up" data-index="2" data-target=""[^>]*disabled/);
+    await app.click({ action: 'move-up', index: '2', target: '' });
+    assert.deepEqual(order().map(([i]) => i), [2, 3, 4]);
+    // Within the hero tab, Zeus moves above Archer although a tower sits between them.
+    await app.click({ editorCategory: 'hero' });
+    assert.match(app.page(), /data-action="move-up" data-index="4" data-target="2"/);
+    await app.click({ action: 'move-up', index: '4', target: '2' });
+    await app.click({ editorCategory: 'all' });
+    assert.match(app.page(), /<strong>Zeus<\/strong>[\s\S]*<strong>Lightning Tower<\/strong>[\s\S]*<strong>Archer<\/strong>/);
+  });
+});
+
+test('unknown hashes such as #toString do not become routes', async () => {
+  await withApp(null, async app => {
+    await app.route('toString');
+    assert.match(app.page(), /Your castle\. Your next step\./);
+  }, { hash: '#constructor' });
+});

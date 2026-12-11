@@ -1,5 +1,6 @@
 import { getLang } from './i18n.js';
 import { createOrbEditor } from './orbs-ui.js';
+import { orbById, orbLabel } from './orbs.js';
 import { RARITIES, LINE_LIMITS, MAX_IMPORTED_LINES, MAX_EQUIPMENT_LEVEL, EQUIPMENT_SOURCE, UNIQUE_PROPERTIES, equipmentStat, equipmentLabel, equipmentUnit,
   supportsEquipment, needsEquipmentUnlock, emptyEquipment, allowedStats, validateEquipment } from './equipment.js';
 
@@ -8,7 +9,7 @@ const STRINGS = {
     title: 'Equipment', sub: 'An inventory of what your units wear. It is a record only: targets and the spending plan do not use it yet.', rulesTitle: 'Entry rules and sources', unit: 'Unit',
     weapon: 'Weapon', accessory: 'Accessory', rarity: 'Rarity', level: 'Item level', unknownLevel: 'Not recorded', stat: 'Bonus', value: 'Value',
     addItem: 'Equip item', removeItem: 'Remove item', addLine: '+ Add bonus', removeLine: 'Remove bonus', empty: 'Nothing equipped',
-    save: 'Save equipment', cancel: 'Discard changes', choose: 'Select bonus…', saved: 'Equipment saved.',
+    save: 'Save equipment', cancel: 'Cancel', choose: 'Select bonus…', saved: 'Equipment saved.',
     leave: 'Discard unsaved equipment changes?', unlock: 'I have unlocked item slots for this unit in the game',
     unlockHelp: 'TA and tower unlock requirements are not verified by the cited wiki. Confirm availability in your game; the planner does not infer it from unit level.',
     unlockFirst: 'Confirm that item slots are unlocked before equipping items.',
@@ -21,13 +22,14 @@ const STRINGS = {
     partial: 'You can save a partially recorded item and finish its bonus lines later.', lines: 'Bonus lines',
     normal: 'Normal', legendary: 'Legendary', epic: 'Epic', chain: 'Applies to units using chain attacks.',
     multishot: 'Archer heroes only; does not apply to every archer ability.',
-    active: 'In the active build', other: 'Other units', noUnits: 'No equipment units in the catalog.'
+    dialogTitle: name => `${name}: equipment`, addItems: 'Add items', weaponShort: 'Weapon', accessoryShort: 'Accessory', orbShort: 'Orb',
+    lvl: 'lvl', summaryAria: name => `${name}: edit equipment`
   },
   uk: {
     title: 'Спорядження', sub: 'Інвентар того, що надіто на ваших юнітів. Це лише облік: цілі та план витрат його поки не враховують.', rulesTitle: 'Правила запису та джерела', unit: 'Юніт',
     weapon: 'Зброя', accessory: 'Аксесуар', rarity: 'Рідкість', level: 'Рівень предмета', unknownLevel: 'Не вказано', stat: 'Бонус', value: 'Значення',
     addItem: 'Додати предмет', removeItem: 'Прибрати предмет', addLine: '+ Додати бонус', removeLine: 'Видалити бонус', empty: 'Нічого не споряджено',
-    save: 'Зберегти спорядження', cancel: 'Скасувати зміни', choose: 'Оберіть бонус…', saved: 'Спорядження збережено.',
+    save: 'Зберегти спорядження', cancel: 'Скасувати', choose: 'Оберіть бонус…', saved: 'Спорядження збережено.',
     leave: 'Скасувати незбережені зміни спорядження?', unlock: 'Я відкрив слоти предметів для цього юніта у грі',
     unlockHelp: 'Умови відкриття слотів TA та веж не підтверджені наведеною вікі. Перевірте доступність у грі; планер не визначає її за рівнем юніта.',
     unlockFirst: 'Перед додаванням предметів підтвердьте, що слоти вже відкриті.',
@@ -40,12 +42,26 @@ const STRINGS = {
     partial: 'Можна зберегти частково записаний предмет і доповнити рядки пізніше.', lines: 'Рядки бонусів',
     normal: 'Звичайні', legendary: 'Легендарні', epic: 'Епічні', chain: 'Для юнітів із ланцюговими атаками.',
     multishot: 'Лише для героїв-лучників; діє не на всі їхні вміння.',
-    active: 'В активному білді', other: 'Інші юніти', noUnits: 'У каталозі немає юнітів зі спорядженням.'
+    dialogTitle: name => `${name}: спорядження`, addItems: 'Додати предмети', weaponShort: 'Зброя', accessoryShort: 'Аксесуар', orbShort: 'Орб',
+    lvl: 'рів.', summaryAria: name => `${name}: редагувати спорядження`
   }
 };
 export const equipmentText = () => STRINGS[getLang()];
 
-export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, onSave, escape: esc }) {
+// A compact, read-only line of what a unit wears, so the account and dashboard
+// show the gear without opening the editor. The whole line opens the editor.
+export function equipmentSummary(unit, profile, { escape: esc, icon }) {
+  if (!supportsEquipment(unit)) return '';
+  const s = equipmentText(), gear = profile.equipment?.[unit.id], orbId = profile.orbs?.assignments?.[unit.id];
+  const chip = (slot, item) => `<span class="gear-chip"><b class="rarity rarity-${esc(item.rarity)}">${esc(item.rarity)}</b>${s[`${slot}Short`]}${item.level === null || item.level === undefined ? '' : ` · ${s.lvl} ${item.level}`}</span>`;
+  const chips = [
+    ...['weapon', 'accessory'].filter(slot => gear?.[slot]).map(slot => chip(slot, gear[slot])),
+    ...(orbId ? [`<span class="gear-chip orb">${s.orbShort}: ${esc(orbLabel(orbById(orbId) ?? { en: orbId, uk: orbId }))}</span>`] : [])
+  ];
+  return `<button type="button" class="gear-summary${chips.length ? '' : ' gear-empty'}" data-action="open-equipment" data-id="${esc(unit.id)}" aria-label="${esc(s.summaryAria(unit.name))}" title="${esc(s.summaryAria(unit.name))}">${icon('sword')}${chips.length ? chips.join('') : `<span class="gear-add">${s.addItems}</span>`}</button>`;
+}
+
+export function createEquipmentEditor({ getCatalog, getProfile, onSave, escape: esc }) {
   let selected = '', draft = null, original = '', error = '';
   const orbEditor = createOrbEditor({ getProfile, getCatalog, escape: esc });
   const getUnit = () => getCatalog().units.find(u => u.id === selected);
@@ -82,12 +98,14 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
     }
   }
   function hasChanges() { capture(); return draft !== null && (JSON.stringify(draft) !== original || orbEditor.hasChanges()); }
-  function discard() { draft = null; error = ''; }
-  function select(id) {
-    if (!supportsEquipment(getCatalog().units.find(u => u.id === id))) return;
-    if (selected !== id && hasChanges() && !confirm(equipmentText().leave)) return;
-    load(id);
+  function discard() { draft = null; selected = ''; error = ''; }
+  // The editor works on one unit at a time, inside a dialog opened from the account or dashboard.
+  function open(id) {
+    if (!supportsEquipment(getCatalog().units.find(u => u.id === id))) return false;
+    load(id); return true;
   }
+  const isOpen = () => draft !== null;
+  const title = () => equipmentText().dialogTitle(getUnit()?.name ?? selected);
   const option = (value, label, current) => `<option value="${esc(value)}" ${current === value ? 'selected' : ''}>${esc(label)}</option>`;
   function uniquePanel(slot, item) {
     if (item.rarity !== 'U' && item.unique == null) return '';
@@ -127,24 +145,21 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
     </section>`;
   }
   function render() {
-    const s = equipmentText(), units = getCatalog().units.filter(u => supportsEquipment(u) && (u.enabled || getProfile().equipment?.[u.id]));
-    if (!units.length) return `<div class="empty">${s.noUnits}</div>`;
-    if (!draft || !units.some(u => u.id === selected)) load(units.find(u => getActiveIds().includes(u.id))?.id ?? units[0].id);
-    const active = getActiveIds();
-    return `<div class="page-heading"><div><div class="eyebrow">GC PLANNER</div><h1>${s.title}</h1><p>${s.sub}</p></div></div>
-      <section class="panel equipment-selector"><label>${s.unit}<select id="equipment-unit">${[[true, s.active], [false, s.other]].map(([inBuild, label]) => `<optgroup label="${label}">${units.filter(u => active.includes(u.id) === inBuild).map(u => option(u.id, u.name, selected)).join('')}</optgroup>`).join('')}</select></label></section>
-      <form id="equipment-form">
+    const s = equipmentText();
+    if (!draft) return '';
+    return `<p class="muted equipment-sub">${s.sub}</p>
+      <form id="equipment-form" class="equipment-form">
         ${needsEquipmentUnlock(getUnit()) ? `<section class="panel equipment-unlock"><label class="checkbox-label"><input type="checkbox" name="unlocked" data-equipment-refresh ${draft.unlocked ? 'checked' : ''}>${s.unlock}</label><p class="muted">${s.unlockHelp}</p></section>` : ''}
         <div class="equipment-grid">${slotPanel('weapon')}${slotPanel('accessory')}</div>
         ${orbEditor.render()}
+        <details class="hint"><summary><span>ⓘ ${s.rulesTitle}</span></summary><div class="hint-body equipment-notes"><p>${s.note}</p><p class="muted">${s.rules}</p><p class="muted">${s.partial}</p><a href="${EQUIPMENT_SOURCE}" target="_blank" rel="noopener noreferrer">${s.source} ↗</a></div></details>
         <p class="form-error" role="alert">${esc(error)}</p><div class="dialog-actions"><button class="button secondary" type="button" data-action="equipment-discard">${s.cancel}</button><button class="button primary" type="submit">${s.save}</button></div>
-      </form><details class="hint"><summary><span>ⓘ ${s.rulesTitle}</span></summary><div class="hint-body equipment-notes"><p>${s.note}</p><p class="muted">${s.rules}</p><p class="muted">${s.partial}</p><a href="${EQUIPMENT_SOURCE}" target="_blank" rel="noopener noreferrer">${s.source} ↗</a></div></details>`;
+      </form>`;
   }
   function action(name, button) {
     if (!name.startsWith('equipment-')) return false;
     capture(); error = '';
     const slot = button.dataset.slot;
-    if (name === 'equipment-discard') { load(selected); return true; }
     if (!['weapon', 'accessory'].includes(slot)) return false;
     if (name === 'equipment-add-item') {
       if (needsEquipmentUnlock(getUnit()) && !draft.unlocked) throw new Error(equipmentText().unlockFirst);
@@ -158,7 +173,6 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
     return true;
   }
   function change(event) {
-    if (event.target.id === 'equipment-unit') { select(event.target.value); return true; }
     if (event.target.hasAttribute?.('data-equipment-refresh')) {
       capture();
       // Skill-level affixes have a fixed +1, rather than a guessed skill effect.
@@ -182,5 +196,5 @@ export function createEquipmentEditor({ getCatalog, getProfile, getActiveIds, on
       return true;
     } catch (err) { error = err.message; return false; }
   }
-  return { render, action, change, save, select, capture, hasChanges, discard };
+  return { render, action, change, save, open, isOpen, title, capture, hasChanges, discard };
 }

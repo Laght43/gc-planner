@@ -12,7 +12,7 @@ import { createAdmin } from './admin.js';
 import { getLang, setLang, getLocale, ui, LANG_STORAGE_KEY, SUPPORTED_LANGS, localizeCatalogData, localizeSource, STRINGS } from './i18n.js';
 import { supportsEquipment } from './equipment.js';
 import { applyOrbDraft } from './orbs.js';
-import { createEquipmentEditor, equipmentText } from './equipment-ui.js';
+import { createEquipmentEditor, equipmentText, equipmentSummary } from './equipment-ui.js';
 import { prepareState } from './migrations.js';
 import { parseBackup, serializeBackup, checkBackupSize } from './backups.js';
 import { createSaveStore, SaveConflictError, SAVE_KEY } from './save-store.js';
@@ -74,12 +74,15 @@ const icons = {
   minus: '<path d="M5 12h14"/>'
 };
 // Routes shown in the main navigation and those tucked into the settings menu.
-const MAIN_ROUTES = ['dashboard', 'account', 'presets', 'equipment', 'history'];
+const MAIN_ROUTES = ['dashboard', 'account', 'presets', 'history'];
 const SETTINGS_ROUTES = ['sources', 'data', 'admin'];
 const ROUTES = [...MAIN_ROUTES, ...SETTINGS_ROUTES];
+// Equipment used to be its own page; old links land on the account, where gear is now edited.
+const LEGACY_ROUTES = { equipment: 'account' };
+const legacyRoute = hash => Object.hasOwn(LEGACY_ROUTES, hash) ? LEGACY_ROUTES[hash] : null;
 // Secondary explanations stay one tap away instead of taking permanent space.
 const hint = (label, body) => `<details class="hint"><summary>${icon('info')}<span>${label}</span></summary><div class="hint-body">${body}</div></details>`;
-const icon = (name, extra = '') => `<svg class="icon ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? icons.target}</svg>`;
+const icon = (name, extra = '') => `<svg class="icon ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Object.hasOwn(icons, name) ? icons[name] : icons.target}</svg>`;
 const KEY = SAVE_KEY;
 const saveStore = createSaveStore({
   storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) },
@@ -87,13 +90,12 @@ const saveStore = createSaveStore({
 });
 let backupPending = false, saveConflict = false, saveInProgress = false;
 // Inline account edits are written in the background: `quietSave` is the running chain, `quietAgain` asks it for one more pass.
-let quietSave = null, quietAgain = false, dialogTitle = '', pendingBuild = null;
+let quietSave = null, quietAgain = false, quietAfterSave = false, dialogTitle = '', pendingBuild = null;
 let builtins, units, sources, state, catalog, defaultCatalog, admin, demo = false, page = 'dashboard', view = 'cards', filter = 'all', sort = 'relative';
 let storageError = '', corrupt = null, draft = null, draftKey = 'general', editorCategory = 'all', dragIndex = null, compareA = '', compareB = '', toastTimer;
 const equipmentEditor = createEquipmentEditor({
   getCatalog: () => catalog,
   getProfile: () => state.profile,
-  getActiveIds: () => entriesFor(active()).entries.map(e => e.unitId),
   escape,
   onSave: (id, loadout, orbDraft) => {
     const next = clone(state.profile);
@@ -111,12 +113,14 @@ const accountPage = createAccountPage({
   getDelta: () => accountDelta(),
   escape, icon, fmt, fmtLevel, options,
   avatar: unit => avatar({ unitId: unit.id }),
-  heading: (...args) => heading(...args)
+  heading: (...args) => heading(...args),
+  gear: unit => equipmentSummary(unit, profile(), { escape, icon })
 });
 const onboarding = createOnboarding({ getCatalog: () => catalog, escape, icon, avatar: unit => avatar({ unitId: unit.id }) });
-const today = () => new Date().toISOString().slice(0, 10);
+// Local calendar date, like the day boundaries used for automatic snapshots.
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const presets = () => [...builtins, ...state.customPresets];
-const emptyPreset = () => ({ id: 'empty-preset', name: ui().defaultPresetName, version: '1.0.0', description: '', status: 'custom', updated: new Date().toISOString().slice(0, 10), sourceIds: [], changelog: [], variants: { general: ensureCoreEntries([], catalog) } });
+const emptyPreset = () => ({ id: 'empty-preset', name: ui().defaultPresetName, version: '1.0.0', description: '', status: 'custom', updated: today(), sourceIds: [], changelog: [], variants: { general: ensureCoreEntries([], catalog) } });
 // The demo shows a working example: targets derived from the demo account at an earlier wave, so there are gaps to plan for.
 const demoBuild = () => buildFromAccount({ ...demoProfile(), wave: 110000 }, catalog, { id: 'demo-build', name: ui().demoBuildName, today: today() }).preset;
 const active = () => {
@@ -141,7 +145,7 @@ function syncDocumentMeta() {
 function switchLanguage(nextLang) {
   if (!SUPPORTED_LANGS.includes(nextLang) || nextLang === getLang()) return;
   if (draft) captureDraft();
-  if (page === 'equipment') equipmentEditor.capture();
+  if (equipmentEditor.isOpen()) equipmentEditor.capture();
   setLang(nextLang);
   try { localStorage.setItem(LANG_STORAGE_KEY, nextLang); } catch {}
   localizeCatalogData(defaultCatalog, nextLang);
@@ -153,6 +157,7 @@ function switchLanguage(nextLang) {
   admin?.syncLang?.();
   syncDocumentMeta();
   render();
+  if (equipmentEditor.isOpen()) showEquipment();
 }
 function toast(message) {
   $('#toast').textContent = message; $('#toast').classList.add('show');
@@ -163,7 +168,8 @@ function toast(message) {
 // object in place, so edits typed while the write is in flight are not lost.
 async function persist(candidate = state, { allowRecovery = false, quiet = false } = {}) {
   const s = ui();
-  if(saveInProgress) throw new Error(s.toastSaveInProgress);
+  // A dialog save waits for the running inline chain, so that chain may finish its passes.
+  if(saveInProgress && !quiet) throw new Error(s.toastSaveInProgress);
   if (!quiet) { saveInProgress = true; lockUi(true); }
   let validated = false;
   try {
@@ -182,11 +188,13 @@ async function persist(candidate = state, { allowRecovery = false, quiet = false
     storageError = saveConflict ? s.saveConflictBody : s.toastSaveFailed(err.message);
     toast(storageError); return false;
   } finally {
-    if (!quiet) { saveInProgress = false; lockUi(false); }
+    if (!quiet) { saveInProgress = false; lockUi(false); if (quietAfterSave) { quietAfterSave = false; persistQuiet(); } }
   }
 }
 function persistQuiet() {
   if (quietSave) { quietAgain = true; return quietSave; }
+  // An inline edit made while a dialog save is already writing is written right after it.
+  if (saveInProgress) { quietAfterSave = true; return Promise.resolve(); }
   quietSave = (async () => {
     do { quietAgain = false; await persist(state, { quiet: true }); } while (quietAgain);
   })().catch(err => toast(err.message)).finally(() => { quietSave = null; });
@@ -194,9 +202,9 @@ function persistQuiet() {
 }
 function shell() {
   const s = ui(), lang = getLang();
-  const navMeta = { dashboard: ['grid', s.navDashboard], account: ['user', s.navAccount], presets: ['sliders', s.navPresets], equipment: ['sword', equipmentText().title, s.navEquipmentShort], history: ['clock', s.navHistory],
+  const navMeta = { dashboard: ['grid', s.navDashboard], account: ['user', s.navAccount], presets: ['sliders', s.navPresets], history: ['clock', s.navHistory],
     sources: ['book', s.navSources], data: ['download', s.navData], admin: ['sliders', s.navAdmin] };
-  const titles = { dashboard: s.breadcrumbDashboard, account: s.breadcrumbAccount, presets: s.breadcrumbPresets, equipment: equipmentText().title, history: s.breadcrumbHistory, sources: s.breadcrumbSources, data: s.breadcrumbData, admin: s.breadcrumbAdmin };
+  const titles = { dashboard: s.breadcrumbDashboard, account: s.breadcrumbAccount, presets: s.breadcrumbPresets, history: s.breadcrumbHistory, sources: s.breadcrumbSources, data: s.breadcrumbData, admin: s.breadcrumbAdmin };
   const current = id => page === id ? 'aria-current="page"' : '';
   $('#app').innerHTML = `
     <aside class="sidebar">
@@ -231,7 +239,7 @@ function saveStatusHtml() {
   const s = ui(), text = demo ? s.statusDemo : storageError ? s.statusUnsaved : s.statusSaved;
   return `${icon(storageError ? 'info' : 'check')}<span class="save-text">${text}</span>`;
 }
-const pageHtml = () => page === 'dashboard' ? dashboard() : page === 'account' ? accountPage.render() : page === 'presets' ? presetPage() : page === 'equipment' ? equipmentEditor.render() : page === 'history' ? historyPage() : page === 'sources' ? sourcesPage() : page === 'admin' ? admin.render() : dataPage();
+const pageHtml = () => page === 'dashboard' ? dashboard() : page === 'account' ? accountPage.render() : page === 'presets' ? presetPage() : page === 'history' ? historyPage() : page === 'sources' ? sourcesPage() : page === 'admin' ? admin.render() : dataPage();
 function render() {
   syncDocumentMeta();
   shell();
@@ -252,6 +260,8 @@ function refreshLive(hadError = !!storageError) {
   if (status) status.innerHTML = saveStatusHtml();
   if (chip) chip.innerHTML = profileChipHtml();
 }
+// The registry date follows the newest reviewed source instead of a fixed string.
+const lastReviewed = () => { const latest = sources.map(x => x.reviewed).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d ?? '')).sort().at(-1); return latest ? new Date(`${latest}T12:00:00`).toLocaleDateString(getLocale(), { dateStyle: 'long' }) : '—'; };
 const heading = (eyebrow, title, sub, actions = '') => `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${sub}</p></div><div class="heading-actions">${actions}</div></div>`;
 const sourceLinks = p => p.sourceIds.map(id => {
   const s = sources.find(s => s.id === id);
@@ -345,11 +355,10 @@ function unitCard(r) {
     ${!hasLevel ? `<div class="no-target">${icon('shield')} ${s.unitNoLevelUpgrades}</div><div class="unit-bottom"><span>${s.noLevel}</span><button class="text-button" data-action="details" data-id="${escape(r.unitId)}" aria-label="${escape(s.unitDetailsAria(r.name))}">${icon('info')}</button></div>` : r.mode === 'none' || r.mode === 'optional' ? `<div class="no-target">${icon('shield')} ${r.mode === 'optional' ? s.optionalUnitLabel : s.targetDefinedByBuild}</div><div class="unit-bottom"><span>${s.noNumericTargetSet}</span><button class="text-button" data-action="details" data-id="${escape(r.unitId)}" aria-label="${escape(s.unitDetailsAria(r.name))}">${icon('info')}</button></div>` :
       `<div class="target-line"><span>${s.targetLabel} <b>${fmtLevel(r.target, u)}</b></span><strong>${percentage}</strong></div><div class="progress ${r.status}" role="progressbar" aria-label="${escape(s.progressAria(r.name))}" ${r.progress === null ? '' : `aria-valuenow="${Math.min(100, Math.round(r.progress * 100))}"`} aria-valuemin="0" aria-valuemax="100"><span style="width:${r.progress === null ? 0 : Math.min(100, r.progress * 100)}%"></span></div>
       <div class="unit-bottom"><span class="${r.status}">${r.deficit === null ? s.enterWaveAndLevel : r.deficit > 0 ? s.deficitToTarget(fmt(r.deficit)) : r.difference > 0 ? s.aboveTargetBy(fmt(r.difference)) : s.targetReachedText}</span><span>${r.mode === 'ratio' ? `× ${ratio(r.value)}` : s.modeFixedShort}</span></div>${r.goldCost > 0 ? `<div class="unit-gold">${escape(s.goldCostShort(goldLabel(r)))}</div>` : ''}`}
-    ${supportsEquipment(u) && equipmentCount(r.unitId) ? `<button class="text-button equipment-link" data-action="open-equipment" data-id="${escape(r.unitId)}">${icon('sword')} ${equipmentText().title} · ${equipmentCount(r.unitId)}</button>` : ''}
+    ${supportsEquipment(u) && equipmentCount(r.unitId) ? equipmentSummary(u, profile(), { escape, icon }) : ''}
   </article>`;
 }
-const pEquipment = id => profile().equipment?.[id];
-const equipmentCount = id => ['weapon', 'accessory'].filter(slot => pEquipment(id)?.[slot]).length + (profile().orbs?.assignments?.[id] ? 1 : 0);
+const equipmentCount = id => ['weapon', 'accessory'].filter(slot => profile().equipment?.[id]?.[slot]).length + (profile().orbs?.assignments?.[id] ? 1 : 0);
 function tableView(rows) {
   const s = ui();
   return `<div class="table-wrap"><table><thead><tr><th>${s.tableUnit}</th><th>${s.tableCurrent}</th><th>${s.tableTarget}</th><th>${s.tableRatioNow}</th><th>${s.tableDiff}</th><th>${s.tableGold}</th><th>${s.tableStatus}</th></tr></thead><tbody>${rows.map(r => { const u = unitById(catalog, r.unitId); return `<tr><th>${supportsLevel(u) ? `<button class="text-button" data-action="level" data-id="${escape(r.unitId)}">${escape(r.name)}</button>` : escape(r.name)}</th><td>${fmtLevel(r.current, u)}</td><td>${fmtLevel(r.target, u)}</td><td>${ratio(r.actualRatio)}</td><td>${signed(r.difference)}</td><td>${r.goldCost === null ? '—' : goldLabel(r)}</td><td><span class="badge ${r.status}">${!supportsLevel(u) ? s.badgeNoUpgrades : s.statusLabels[r.status]}</span></td></tr>`; }).join('')}</tbody></table></div>`;
@@ -399,7 +408,7 @@ function editorPage() {
         }).join('')}
       </div>
       <div class="editor-toolbar"><p>${s.editorDragHint}</p><div><button type="button" class="button secondary" data-action="add-entry">${icon('plus')} ${activeCat ? s.btnAddInCategory(escape(activeCat.name)) : s.btnAddUnit}</button></div></div>
-      <div class="editor-rows">${visibleRows.map(({r,i,kind}) => { const u = unitById(catalog,r.unitId); return `<fieldset class="editor-row" data-index="${i}" draggable="true"><legend class="sr-only">${escape(r.name)}</legend><div class="editor-row-top"><span class="row-number">⋮⋮ <b>${i+1}</b></span><strong>${escape(r.name)}</strong><div class="row-controls"><button type="button" class="icon-button" data-action="move-up" data-index="${i}" aria-label="${escape(s.moveUpAria(r.name))}" ${i===0?'disabled':''}>↑</button><button type="button" class="icon-button" data-action="move-down" data-index="${i}" aria-label="${escape(s.moveDownAria(r.name))}" ${i===rows.length-1?'disabled':''}>↓</button><button type="button" class="icon-button" data-action="remove-entry" data-index="${i}" aria-label="${escape(s.removeUnitAria(r.name))}">${icon('trash')}</button></div></div><div class="entry-fields">
+      <div class="editor-rows">${visibleRows.map(({r,i,kind},n) => { const u = unitById(catalog,r.unitId); return `<fieldset class="editor-row" data-index="${i}" draggable="true"><legend class="sr-only">${escape(r.name)}</legend><div class="editor-row-top"><span class="row-number">⋮⋮ <b>${i+1}</b></span><strong>${escape(r.name)}</strong><div class="row-controls"><button type="button" class="icon-button" data-action="move-up" data-index="${i}" data-target="${visibleRows[n-1]?.i ?? ''}" aria-label="${escape(s.moveUpAria(r.name))}" ${n===0?'disabled':''}>↑</button><button type="button" class="icon-button" data-action="move-down" data-index="${i}" data-target="${visibleRows[n+1]?.i ?? ''}" aria-label="${escape(s.moveDownAria(r.name))}" ${n===visibleRows.length-1?'disabled':''}>↓</button><button type="button" class="icon-button" data-action="remove-entry" data-index="${i}" aria-label="${escape(s.removeUnitAria(r.name))}">${icon('trash')}</button></div></div><div class="entry-fields">
         <label>${s.fieldBaseUnit}<select data-field="unitId">${options(units.filter(x=>!isCoreUnit(x.id)&&(editorCategory==='all'||x.kind===kind)&&(x.id===r.unitId || !rows.some(e=>e.unitId===x.id))),r.unitId)}</select></label>
         ${roleControl(r.unitId,r.roleId,'data-field="roleId"',s.fieldRole)}
         ${promotionControl(r.unitId,r.promotionId,'data-field="promotionId"',s.fieldRecPromotion)}
@@ -444,7 +453,7 @@ function sourcesPage() {
   const s = ui(), lang = getLang();
   return heading(s.sourcesEyebrow, s.sourcesTitle, s.sourcesSub) +
     `<section class="panel methodology"><h2>${s.methodHeading}</h2><div class="formula">Target level = ceil(current wave × target ratio)</div><p>${s.methodIntro}</p><div class="method-columns"><div><h3>${s.methodCol1Title}</h3><p>${s.methodCol1Body}</p></div><div><h3>${s.methodCol2Title}</h3><p>${s.methodCol2Body}</p></div><div><h3>${s.methodCol3Title}</h3><p>${s.methodCol3Body}</p></div><div><h3>${s.methodCol4Title}</h3><p>${s.methodCol4Body}</p></div></div></section>
-    <div class="section-heading"><h2>${s.sourceRegistryHeading}</h2><span class="muted">${s.sourceRegistryReviewed}</span></div><div class="sources-grid">${sources.map(raw => { const src = localizeSource(raw, lang); return `<article class="panel source-card"><span class="mini-tag">${escape(src.kind)}</span><h3><a href="${escape(src.url)}" target="_blank" rel="noopener noreferrer">${escape(src.title)} ↗</a></h3><div class="source-author">${escape(src.author)} · ${escape(src.published)}</div><p>${escape(src.summary)}</p><div class="source-limits">${icon('info')}<span>${escape(src.limitations)}</span></div></article>`; }).join('')}</div>
+    <div class="section-heading"><h2>${s.sourceRegistryHeading}</h2><span class="muted">${s.sourceRegistryReviewed(lastReviewed())}</span></div><div class="sources-grid">${sources.map(raw => { const src = localizeSource(raw, lang); return `<article class="panel source-card"><span class="mini-tag">${escape(src.kind)}</span><h3><a href="${escape(src.url)}" target="_blank" rel="noopener noreferrer">${escape(src.title)} ↗</a></h3><div class="source-author">${escape(src.author)} · ${escape(src.published)}</div><p>${escape(src.summary)}</p><div class="source-limits">${icon('info')}<span>${escape(src.limitations)}</span></div></article>`; }).join('')}</div>
     <section class="panel"><h2>${s.updatingRecsHeading}</h2><p class="muted">${s.updatingRecsBody}</p></section>`;
 }
 function dataPage() {
@@ -458,11 +467,19 @@ function dataPage() {
     <section class="panel"><h2>${s.catalogConfigHeading}</h2><p>${s.catalogConfigBody}</p><p class="muted">${s.catalogConfigSub}</p><button class="button secondary" data-action="demo">${icon('target')} ${demo ? s.btnExitDemo : s.btnViewDemo}</button></section>`;
 }
 function showDialog(title, body, wide = false) {
-  const modal=$('#modal'); modal.classList.toggle('wide-dialog',wide); dialogTitle = title;
-  modal.innerHTML=`<div class="dialog-heading"><h2>${title}</h2><button class="icon-button" data-action="close-modal" aria-label="${escape(ui().closeModalAria)}">${icon('close')}</button></div>${body}`;
+  const modal=$('#modal'); modal.classList.toggle('wide-dialog',!!wide); modal.classList.toggle('xl-dialog',wide==='xl'); dialogTitle = title;
+  modal.innerHTML=`<div class="dialog-heading"><h2>${escape(title)}</h2><button class="icon-button" data-action="close-modal" aria-label="${escape(ui().closeModalAria)}">${icon('close')}</button></div>${body}`;
   if (!modal.open) modal.showModal();
 }
-function closeDialog() { $('#modal').close(); picker.close(); onboarding.close(); pendingBuild = null; }
+function closeDialog() { $('#modal').close(); picker.close(); onboarding.close(); equipmentEditor.discard(); pendingBuild = null; }
+// The equipment editor is redrawn in place; the dialog keeps its scroll position.
+function showEquipment() {
+  const modal=$('#modal'), top=modal.open?modal.scrollTop:0;
+  showDialog(equipmentEditor.title(), equipmentEditor.render(), 'xl');
+  if(top)modal.scrollTop=top;
+}
+// Closing the equipment dialog asks before throwing away unsaved gear.
+const confirmCloseEquipment = () => !equipmentEditor.isOpen() || !equipmentEditor.hasChanges() || confirm(equipmentText().leave);
 // ---- First run: profile -> owned units -> levels -> targets. Saved once, at the end. ----
 function startDialog() { onboarding.start(state.profile); showWizard(); }
 function showWizard() {
@@ -605,19 +622,20 @@ function download(content, name) {
 function exportState() {
   if(saveConflict && (draft || equipmentEditor.hasChanges() || document.querySelector('#modal form')))
     throw new Error(ui().finishEditsBeforeExport);
-  download(serializeBackup(state),`gc-planner-${new Date().toISOString().slice(0,10)}.json`);
+  download(serializeBackup(state),`gc-planner-${today()}.json`);
 }
 async function action(name, button) {
   const s = ui(), id=button?.dataset.id;
   if(saveInProgress)throw new Error(s.toastSaveInProgress);
   if (name === 'open-equipment') {
     if (demo) return startDialog();
-    if (page === 'presets' && draft && !confirm(s.confirmLeaveEditor)) return;
-    draft = null; equipmentEditor.select(id); page = 'equipment'; location.hash = 'equipment'; render(); return;
+    if (equipmentEditor.open(id)) showEquipment();
+    return;
   }
+  if (name === 'equipment-discard') { if (confirmCloseEquipment()) closeDialog(); return; }
   if (name.startsWith('equipment-')) {
     if (demo) return startDialog();
-    if (equipmentEditor.action(name, button)) render();
+    if (equipmentEditor.action(name, button)) showEquipment();
     return;
   }
   if(name==='go-admin') {closeDialog();location.hash='admin';return;}
@@ -633,7 +651,7 @@ async function action(name, button) {
     $('#modal').close();render();return;
   }
   if(name==='export-legacy'){const raw=localStorage.getItem(KEY+':backup-v1');if(raw)download(raw,'gc-planner-original-v1.json');else toast(s.toastNoV1Backup);return;}
-  if(name==='close-modal') {closeDialog();return;}
+  if(name==='close-modal') {if(confirmCloseEquipment())closeDialog();return;}
   if(name==='start') return startDialog();
   if(name==='wizard-back') {onboarding.back();showWizard();return;}
   if(name==='profile') return go('account');
@@ -656,7 +674,7 @@ async function action(name, button) {
   if(name==='share-preset') {
     const p=presets().find(p=>p.id===id);if(!p)return;
     const link=`${location.origin??''}${location.pathname??''}#${encodeBuildLink(p)}`;
-    showDialog(escape(s.shareTitle(p.name)),`<p class="muted">${s.shareBody}</p><label>${s.shareLinkLabel}<input id="share-link" readonly value="${escape(link)}"></label><div class="dialog-actions"><button class="button secondary" data-action="share-download" data-id="${escape(p.id)}">${icon('download')} ${s.btnDownloadBuild}</button><button class="button primary" data-action="share-copy">${icon('copy')} ${s.btnCopyLink}</button></div>`);return;
+    showDialog(s.shareTitle(p.name),`<p class="muted">${s.shareBody}</p><label>${s.shareLinkLabel}<input id="share-link" readonly value="${escape(link)}"></label><div class="dialog-actions"><button class="button secondary" data-action="share-download" data-id="${escape(p.id)}">${icon('download')} ${s.btnDownloadBuild}</button><button class="button primary" data-action="share-copy">${icon('copy')} ${s.btnCopyLink}</button></div>`);return;
   }
   if(name==='share-download') {
     const p=presets().find(p=>p.id===id);if(!p)return;
@@ -702,22 +720,22 @@ async function action(name, button) {
     if(!supportsLevel(u)) return;
     const e=entriesFor(active()).entries.find(e=>e.unitId===id) ?? { unitId: id, name: u?.name ?? id, notes: u?.notes ?? '' };
     if(demo) return startDialog();
-    showDialog(escape(e.name),`<form id="level-form" data-id="${escape(id)}"><label>${s.levelDialogField}${levelCapLabel(u)}<input name="level" type="number" min="${minLevel(u)}" max="${levelLimit(u)}" step="1" value="${state.profile.levels[id]??''}" placeholder="${escape(s.placeholderNoData)}" autofocus></label>${promotionControl(id,state.profile.promotions[id],'name="promotion"',s.fieldActualPromotion)}<p class="muted">${escape(e.notes || u?.notes || '')}</p><p class="form-error" role="alert"></p><div class="dialog-actions"><button class="button primary">${s.btnSave}</button></div></form>`);return;
+    showDialog(e.name,`<form id="level-form" data-id="${escape(id)}"><label>${s.levelDialogField}${levelCapLabel(u)}<input name="level" type="number" min="${minLevel(u)}" max="${levelLimit(u)}" step="1" value="${state.profile.levels[id]??''}" placeholder="${escape(s.placeholderNoData)}" autofocus></label>${promotionControl(id,state.profile.promotions[id],'name="promotion"',s.fieldActualPromotion)}<p class="muted">${escape(e.notes || u?.notes || '')}</p><p class="form-error" role="alert"></p><div class="dialog-actions"><button class="button primary">${s.btnSave}</button></div></form>`);return;
   }
   if(name==='details') {
     const e=entriesFor(active()).entries.find(e=>e.unitId===id);
-    showDialog(escape(e.name),`<p>${escape(e.notes)}</p><p class="muted">${s.detailsDialogHint}</p>`);return;
+    showDialog(e.name,`<p>${escape(e.notes)}</p><p class="muted">${s.detailsDialogHint}</p>`);return;
   }
   if(name==='edit-active') {
     if(!presets().length) return action('new-preset', button);
     return openEditor(active(),active().status!=='custom');
   }
   if(name==='clone-preset'||name==='edit-preset') return openEditor(presets().find(p=>p.id===id),name==='clone-preset');
-  if(name==='new-preset') return openEditor({id:`custom-${createId()}`,name:s.defaultPresetName,version:'1.0.0',description:'',status:'custom',updated:new Date().toISOString().slice(0,10),sourceIds:[],changelog:[],variants:{general:ensureCoreEntries([],catalog)}});
+  if(name==='new-preset') return openEditor({id:`custom-${createId()}`,name:s.defaultPresetName,version:'1.0.0',description:'',status:'custom',updated:today(),sourceIds:[],changelog:[],variants:{general:ensureCoreEntries([],catalog)}});
   if(name==='cancel-editor') {if(!confirm(s.confirmCancelEditor))return;draft=null;render();return;}
   if(name==='save-preset') {
     captureDraft(); if(!$('#preset-form').reportValidity())return;
-    validatePreset(draft,catalog);draft.updated=new Date().toISOString().slice(0,10);draft.changelog=[...draft.changelog,s.editChangelog(draft.updated)].slice(-100);
+    validatePreset(draft,catalog);draft.updated=today();draft.changelog=[...draft.changelog,s.editChangelog(draft.updated)].slice(-100);
     const i=state.customPresets.findIndex(p=>p.id===draft.id);
     if(i<0){if(state.customPresets.length>=100)throw new Error(s.errMaxPresets);state.customPresets.push(clone(draft));}else state.customPresets[i]=clone(draft);
     state.activePreset=draft.id;draft=null;const saved=await persist();render();toast(saved?s.toastPresetSaved:s.toastPresetInMemory);return;
@@ -727,7 +745,8 @@ async function action(name, button) {
   if(['move-up','move-down','remove-entry'].includes(name)) {
     captureDraft();const rows=draft.variants[draftKey],i=Number(button.dataset.index);
     if(name==='remove-entry'){if(isCoreUnit(rows[i]?.unitId))return;rows.splice(i,1);}
-    else {const j=i+(name==='move-up'?-1:1);if(j>=0&&j<rows.length)[rows[i],rows[j]]=[rows[j],rows[i]];}
+    // Swap with the neighbour shown on screen: core rows and other categories are hidden from the list.
+    else {const j=button.dataset.target===''||button.dataset.target===undefined?-1:Number(button.dataset.target);if(Number.isInteger(j)&&j>=0&&j<rows.length&&!isCoreUnit(rows[j]?.unitId))[rows[i],rows[j]]=[rows[j],rows[i]];}
     draft.variants[draftKey]?.forEach((r,i)=>r.priority=i+1);render();return;
   }
   if(name==='add-entry') {
@@ -803,8 +822,8 @@ document.addEventListener('submit',async event=>{
   if(saveInProgress){toast(ui().toastSaveInProgress);return;}
   if (f.id === 'equipment-form') {
     if (demo) { startDialog(); return; }
-    if (equipmentEditor.save()) { const saved = await persist(); render(); toast(saved ? equipmentText().saved : ui().toastSavedMemory); }
-    else render();
+    if (equipmentEditor.save()) { const saved = await persist(); closeDialog(); render(); toast(saved ? equipmentText().saved : ui().toastSavedMemory); }
+    else showEquipment();
     return;
   }
   const data=new FormData(f), s=ui();
@@ -826,7 +845,7 @@ document.addEventListener('change',async event=>{
   const el=event.target, s=ui();
   try{
     if(el.dataset?.account){await accountChange(el);return;}
-    if (page === 'equipment' && equipmentEditor.change(event)) { render(); return; }
+    if (equipmentEditor.isOpen() && equipmentEditor.change(event)) { showEquipment(); return; }
     if(page==='admin'){if(await admin.change(event))render();return;}
     if(el.id==='preset-select'){if(saveInProgress){render();return;}state.activePreset=el.value;await persist();render();}
     if(el.id==='sort-select'){sort=el.value;refreshLive();}
@@ -868,8 +887,9 @@ document.addEventListener('dragend',()=>{dragIndex=null;document.querySelectorAl
 window.addEventListener('hashchange',()=>{
   if(saveInProgress){location.hash=page;return;}
   if(handleBuildLink())return;
-  const next=location.hash.slice(1);if(!ROUTES.includes(next)||next===page)return;
-  if(page==='equipment' && next!=='equipment') { if(equipmentEditor.hasChanges() && !confirm(equipmentText().leave)){location.hash='equipment';return;} equipmentEditor.discard(); }
+  const next=location.hash.slice(1);
+  if(legacyRoute(next)){location.hash=legacyRoute(next);return;}
+  if(!ROUTES.includes(next)||next===page)return;
   if(page==='admin'&&admin.hasChanges()&&next!=='admin'){if(!confirm(ui().confirmLeaveAdmin)){location.hash='admin';return;}admin.discard();}
   if(page==='presets'&&draft&&next!=='presets'){if(!confirm(ui().confirmLeaveEditor)){location.hash='presets';return;}draft=null;}
   page=next;render();window.scrollTo(0,0);
@@ -884,7 +904,7 @@ window.addEventListener('storage',e=>{
   if(saveInProgress||quietSave){saveConflict=true;storageError=s.saveConflictBody;toast(storageError);return;}
   if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||$('#modal').open||storageError){
     if(draft)captureDraft();
-    if(page==='equipment')equipmentEditor.capture();
+    if(equipmentEditor.isOpen())equipmentEditor.capture();
     saveConflict=true;storageError=s.saveConflictBody;toast(storageError);render();return;
   }
   try {
@@ -934,7 +954,10 @@ async function init(){
       }
     } else demo=true;
   } catch {storageError=ui().toastStorageBlocked;}
-  const hash=location.hash.slice(1);if(ROUTES.includes(hash))page=hash;
+  const hash=location.hash.slice(1);if(ROUTES.includes(hash))page=hash;else if(legacyRoute(hash)){page=legacyRoute(hash);location.hash=page;}
+  // Esc closes the dialog natively: ask first when gear is unsaved, and drop the draft once it is closed.
+  $('#modal').addEventListener?.('cancel',e=>{if(!confirmCloseEquipment())e.preventDefault();});
+  $('#modal').addEventListener?.('close',()=>equipmentEditor.discard());
   render();
   if(corrupt===null)handleBuildLink();
   // Offline support needs a secure context (HTTPS or localhost); plain-HTTP LAN previews simply skip it.

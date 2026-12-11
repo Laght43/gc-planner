@@ -1,7 +1,6 @@
 import { ui } from './i18n.js';
 import { unitById, supportsLevel, supportsPromotion, minLevel, levelLimit } from './catalog.js';
 import { CORE_UNIT_IDS, ownedUnitIds } from './core.js';
-import { supportsEquipment } from './equipment.js';
 
 // The account is what the player has; a build is what they aim for. Every
 // trackable unit can be recorded here whether or not the active build uses it.
@@ -9,7 +8,7 @@ export const isTrackable = unit => !!unit && supportsLevel(unit) && !CORE_UNIT_I
 // Small caps are nudged one level at a time; open-ended levels move in bulk.
 export const levelSteps = unit => unit?.maxLevel !== null && unit?.maxLevel !== undefined && unit.maxLevel <= 120 ? [-1, 1] : [10, 100, 1000];
 
-export function createAccountPage({ getCatalog, getProfile, getRows, getDelta, escape: esc, icon, fmt, fmtLevel, avatar, heading, options }) {
+export function createAccountPage({ getCatalog, getProfile, getRows, getDelta, escape: esc, icon, fmt, fmtLevel, avatar, heading, options, gear = () => '' }) {
   const isMaxed = (unit, level) => unit.maxLevel !== null && unit.maxLevel !== undefined && level !== null && level !== undefined && level >= unit.maxLevel;
 
   function rowMeta(unit, row, level) {
@@ -28,11 +27,11 @@ export function createAccountPage({ getCatalog, getProfile, getRows, getDelta, e
     const s = ui(), level = profile.levels[unit.id] ?? null;
     const promotion = supportsPromotion(unit) ? `<select data-account="promotion" data-id="${esc(unit.id)}" aria-label="${esc(s.accountPromotionAria(unit.name))}">${options(unit.promotions, profile.promotions[unit.id], s.accountNoPromotion)}</select>` : '';
     return `<div class="account-row" data-row="${esc(unit.id)}">
-      <div class="account-unit">${avatar(unit)}<div class="account-name"><strong>${esc(unit.name)}</strong><small data-live="row:${esc(unit.id)}">${rowMeta(unit, row, level)}</small></div></div>
+      <div class="account-unit">${avatar(unit)}<div class="account-name"><strong>${esc(unit.name)}</strong><small data-live="row:${esc(unit.id)}">${rowMeta(unit, row, level)}</small>${gear(unit)}</div></div>
       <div class="account-level"><input type="number" inputmode="numeric" data-account="level" data-id="${esc(unit.id)}" value="${level ?? ''}" min="${minLevel(unit)}" max="${levelLimit(unit)}" step="1" placeholder="${esc(s.accountLevelPlaceholder)}" aria-label="${esc(s.editUnitLevelAria(unit.name))}">
         <div class="steppers">${levelSteps(unit).map(step => `<button type="button" data-action="account-step" data-id="${esc(unit.id)}" data-step="${step}" aria-label="${esc(s.accountStepAria(unit.name, step))}">${step > 0 ? '+' : '−'}${fmt(Math.abs(step))}</button>`).join('')}</div></div>
       <div class="account-promotion">${promotion}</div>
-      <div class="account-actions">${supportsEquipment(unit) ? `<button type="button" class="icon-button" data-action="open-equipment" data-id="${esc(unit.id)}" aria-label="${esc(s.accountEquipmentAria(unit.name))}" title="${esc(s.accountEquipmentAria(unit.name))}">${icon('sword')}</button>` : ''}<button type="button" class="icon-button" data-action="account-remove" data-id="${esc(unit.id)}" aria-label="${esc(s.accountRemoveAria(unit.name))}" title="${esc(s.accountRemoveAria(unit.name))}">${icon('trash')}</button></div>
+      <div class="account-actions"><button type="button" class="icon-button" data-action="account-remove" data-id="${esc(unit.id)}" aria-label="${esc(s.accountRemoveAria(unit.name))}" title="${esc(s.accountRemoveAria(unit.name))}">${icon('trash')}</button></div>
     </div>`;
   }
   function deltaStrip() {
@@ -47,7 +46,7 @@ export function createAccountPage({ getCatalog, getProfile, getRows, getDelta, e
     const missing = [...rows.keys()].map(id => unitById(catalog, id)).filter(u => isTrackable(u) && !owned.includes(u));
     const order = unit => rows.get(unit.id)?.priority ?? 1000;
     const groups = catalog.categories.map(category => ({ category, list: owned.filter(u => u.kind === category.id).sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name)) })).filter(g => g.list.length);
-    const core = id => { const unit = unitById(catalog, id); return `<label>${esc(unit?.name ?? id)}<input type="number" inputmode="numeric" data-account="level" data-id="${id}" value="${profile.levels[id] ?? ''}" min="0" max="${levelLimit(unit)}" step="1" placeholder="${esc(s.accountLevelPlaceholder)}"><small data-live="row:${id}">${unit ? rowMeta(unit, rows.get(id), profile.levels[id] ?? null) : ''}</small></label>`; };
+    const core = id => { const unit = unitById(catalog, id); return `<div class="account-core-field"><label>${esc(unit?.name ?? id)}<input type="number" inputmode="numeric" data-account="level" data-id="${id}" value="${profile.levels[id] ?? ''}" min="0" max="${levelLimit(unit)}" step="1" placeholder="${esc(s.accountLevelPlaceholder)}"></label><small data-live="row:${id}">${unit ? rowMeta(unit, rows.get(id), profile.levels[id] ?? null) : ''}</small>${unit ? gear(unit) : ''}</div>`; };
     return heading(s.accountEyebrow, s.accountTitle, s.accountSub, `<button class="button primary" data-action="account-add">${icon('plus')} ${s.btnAddUnits}</button>`) +
       `<form id="account-form" novalidate autocomplete="off">
         <section class="panel account-core">

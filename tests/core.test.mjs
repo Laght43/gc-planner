@@ -120,3 +120,12 @@ test('snapshots retain original preset and compare real elapsed time and missing
   assert.equal(compareSnapshots(b,a).wavesPerDay,null);
   assert.equal(compareSnapshots(a,a).wavesPerDay,null);
 });
+
+test('profile promotions reject prototype keys and oversized maps without a catalog', async () => {
+  const { newProfile, validateProfile } = await import('../dist/core.js');
+  const p = newProfile();
+  p.promotions = JSON.parse('{"constructor":"x"}');
+  assert.throws(() => validateProfile(p), /promotion/i);
+  p.promotions = Object.fromEntries(Array.from({ length: 501 }, (_, i) => [`u${i}`, 'x']));
+  assert.throws(() => validateProfile(p));
+});

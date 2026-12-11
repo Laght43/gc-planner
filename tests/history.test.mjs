@@ -86,3 +86,13 @@ test('optional gold fields are validated and absent in old saves', () => {
   for (const good of [null, 0, 350e6, 1e18]) validateProfile({ ...profile, gold: good, goldPerWave: good }, catalog);
   for (const bad of ['350M', -1, 1.5, 2e18, NaN]) assert.throws(() => validateProfile({ ...profile, gold: bad }, catalog), undefined, String(bad));
 });
+
+test('a manual snapshot in between does not start a second automatic snapshot that day', () => {
+  const state = fresh();
+  assert.equal(record(state, 3, 9), 'created');
+  state.snapshots.push({ id: 'manual', label: 'Manual', createdAt: at(3, 12).toISOString(), profile: clone(state.profile), preset: clone(preset), catalog: clone(catalog) });
+  state.profile.levels.thor = 300;
+  assert.equal(record(state, 3, 18), 'updated');
+  assert.equal(state.snapshots.filter(s => s.auto).length, 1);
+  assert.equal(state.snapshots.find(s => s.auto).profile.levels.thor, 300);
+});

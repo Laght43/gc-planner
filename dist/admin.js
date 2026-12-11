@@ -81,7 +81,7 @@ export function createAdmin({ getCatalog, onSave, escape: esc, icon, download, t
         validateCatalog(draft);await onSave(structuredClone(draft));dirty=false;toast(ui().admin.toastCatalogSaved);return true;
       }
       if(action==='export'){validateCatalog(draft);download(JSON.stringify(draft,null,2),'catalog.json');return false;}
-      if(action==='add-unit'){draft.units.push({id:uid('unit'),name:'',kind:kind||'hero',enabled:true,maxLevel:null,currencyId:null,promotions:[],icon:'target',color:'teal',notes:''});}
+      if(action==='add-unit'){search='';draft.units.push({id:uid('unit'),name:'',kind:kind||'hero',enabled:true,maxLevel:null,currencyId:null,promotions:[],icon:'target',color:'teal',notes:''});}
       if(action==='add-promotion')draft.units.find(u=>u.id===heroId).promotions.push({id:uid('promotion'),name:'',enabled:true});
       if(action==='add-category')draft.categories.push({id:uid('category'),name:'',slotLimit:null});
       if(action==='add-option'){

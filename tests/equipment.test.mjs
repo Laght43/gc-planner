@@ -165,7 +165,8 @@ test('editing legacy typed equipment keeps metadata without type controls or fal
   const fields=new Map([['weapon:rarity','S'],['weapon:level','50'],['accessory:rarity','B'],['accessory:level','0']]);
   globalThis.document={querySelector:()=>({})};globalThis.FormData=class{get(k){return fields.get(k)??null;}};
   try {
-    const editor=createEquipmentEditor({getCatalog:()=>catalog,getProfile:()=>p,getActiveIds:()=>['archer'],escape:String,onSave:(id,loadout)=>{validateEquipment({[id]:loadout},catalog);p.equipment[id]=loadout;}});
+    const editor=createEquipmentEditor({getCatalog:()=>catalog,getProfile:()=>p,escape:String,onSave:(id,loadout)=>{validateEquipment({[id]:loadout},catalog);p.equipment[id]=loadout;}});
+    assert.equal(editor.render(),'');assert.equal(editor.open('archer'),true);assert.equal(editor.isOpen(),true);
     const html=editor.render();assert.doesNotMatch(html,/name="(?:weapon|accessory):type"/);
     assert.equal(editor.hasChanges(),false);
     fields.set('weapon:level','75');assert.equal(editor.save(),true);

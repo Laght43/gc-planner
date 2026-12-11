@@ -334,13 +334,12 @@ dialog label{margin-bottom:17px}
 .unit-currency{color:var(--muted);font-size:11px}.profile-unit>div>small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
 .equipment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:20px 0}
 .equipment-slot{min-width:0}.equipment-slot .section-heading{gap:12px;flex-wrap:wrap}.equipment-slot h3{font-size:13px;margin:24px 0 14px}
-.equipment-selector{margin-bottom:18px}.equipment-selector label{max-width:460px}
 .equipment-line{display:grid;grid-template-columns:minmax(0,1fr) 100px 34px;gap:10px;align-items:end;margin-bottom:14px}
 .equipment-line label{min-width:0}.equipment-line select{width:100%;min-width:0}.equipment-line .icon-button{margin-bottom:4px}
 .equipment-line-help{grid-column:1/-1}.equipment-line input{width:100%}.equipment-notes{margin-top:24px;font-size:12px;line-height:1.7}.equipment-notes a{color:var(--accent)}
 .equipment-unlock p{font-size:12px;line-height:1.6}.equipment-unlock .checkbox-label{display:flex;align-items:center;flex-direction:row;gap:10px}
 .equipment-unlock input[type=checkbox]{width:20px;height:20px;flex-shrink:0;accent-color:var(--accent)}
-.equipment-link{margin-top:14px;display:inline-flex;gap:6px;align-items:center}.equipment-slot .notice{font-size:12px;line-height:1.6}
+.equipment-slot .notice{font-size:12px;line-height:1.6}
 .equipment-unique{border-top:1px solid var(--border);margin-top:22px;padding-top:2px}.equipment-unique>label{margin-bottom:12px}.equipment-unique>small{display:block}.equipment-slot details{margin-top:20px;font-size:12px;color:var(--muted)}
 .orb-panel{margin-bottom:20px;font-size:12px;line-height:1.6}.orb-panel>label{margin:16px 0}.orb-panel a{color:var(--accent)}.orb-panel .checkbox-label{display:flex;flex-direction:row;align-items:center;gap:10px}.orb-panel input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}.orb-panel .form-grid small{display:block}
 @media(max-width:1050px){.equipment-grid{grid-template-columns:minmax(0,1fr)}}
@@ -494,3 +493,26 @@ dialog label{margin-bottom:17px}
 .equipment-details>summary::-webkit-details-marker{display:none}.equipment-details>summary{list-style:none}
 .equipment-details .equipment-lines{margin-top:12px}
 .hint-body.equipment-notes{margin-top:6px;font-size:12px}.hint-body.equipment-notes p{margin-bottom:10px}
+/* Gear is shown where units are tracked; the editor opens in a dialog. */
+.gear-summary{display:flex;width:max-content;max-width:100%;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px;padding:3px 0;border:0;background:none;color:var(--muted);font-size:11px;line-height:1.4;text-align:left;cursor:pointer;min-height:28px}
+.gear-summary>.icon{width:14px;height:14px;flex-shrink:0;margin-right:2px}
+.gear-summary:hover .gear-chip,.gear-summary:focus-visible .gear-chip{border-color:#4d6243}
+.gear-summary:hover .gear-add,.gear-summary:focus-visible .gear-add{color:var(--accent)}
+.gear-summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.gear-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 3px;border:1px solid var(--border);border-radius:999px;background:var(--surface2);color:var(--text);white-space:nowrap}
+.gear-chip.orb{padding-left:8px}
+.gear-add{text-decoration:underline;text-decoration-color:#4d6243;text-underline-offset:3px}
+.rarity{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:800;color:#101614;background:#a3ab9f}
+.rarity-A{background:#a9db8c}.rarity-S{background:#86bafa}.rarity-L{background:#e7c476}.rarity-E{background:#c9a2f5}.rarity-U{background:#f48b86}
+.unit-card .gear-summary{margin-top:12px}
+.account-core-field{display:flex;flex-direction:column;gap:7px;min-width:0}.account-core-field>label{margin:0}
+.xl-dialog .equipment-form>.hint{margin-top:4px}
+dialog.xl-dialog{width:min(1000px,calc(100% - 30px))}
+.xl-dialog .equipment-sub{margin:-12px 0 16px;font-size:12px}
+.xl-dialog .panel{padding:18px;box-shadow:none}
+.xl-dialog .equipment-grid{margin:0 0 16px;gap:16px}
+.xl-dialog .equipment-unlock{margin-bottom:16px}
+.xl-dialog .dialog-actions{position:sticky;bottom:-25px;margin:0 -25px -25px;padding:14px 25px;background:#19231b;border-top:1px solid var(--border)}
+.xl-dialog .form-error:empty{display:none}
+@media(max-width:860px){.xl-dialog .equipment-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:780px){dialog.xl-dialog{width:calc(100% - 16px)}.xl-dialog .dialog-actions{bottom:-18px;margin:0 -18px -18px;padding:12px 18px}.xl-dialog .panel{padding:14px}}

@@ -4,7 +4,7 @@ import { ORBS, ORB_MIN_LEVEL, orbById, orbLabel, supportsOrb, needsOrbUnlock } f
 const STRINGS = {
   en: {
     title: 'Orb', none: 'No orb', level: 'Unit level', locked: 'Requires unit level 10,000. Record the unit level on the Account page first.',
-    unavailable: 'This unit has no orb slot.', unlock: 'I have activated this unit’s orb slot in the skill tree',
+    unlock: 'I have activated this unit’s orb slot in the skill tree',
     unique: 'Each orb exists once. Unequipping keeps its recorded bonuses so you can give it to another unit.',
     grey: 'Grey — unit bonuses', red: 'Red — orb abilities', green: 'Green — global skill levels',
     value: 'Bonus', range: 'Allowed range', owned: 'Equipped by', pending: 'range not verified', source: 'In-game descriptions in video guide',
@@ -15,7 +15,7 @@ const STRINGS = {
   },
   uk: {
     title: 'Орб', none: 'Без орба', level: 'Рівень юніта', locked: 'Потрібен рівень юніта 10 000. Спочатку вкажіть його на сторінці «Акаунт».',
-    unavailable: 'Цей юніт не має слота орба.', unlock: 'Я відкрив слот орба цього юніта в дереві навичок',
+    unlock: 'Я відкрив слот орба цього юніта в дереві навичок',
     unique: 'Кожен орб є в одному екземплярі. Після зняття його бонуси зберігаються, щоб надягнути його на іншого юніта.',
     grey: 'Сірі — бонуси юніта', red: 'Червоні — вміння орба', green: 'Зелені — загальні рівні вмінь',
     value: 'Бонус', range: 'Дозволений діапазон', owned: 'Надітий на', pending: 'діапазон не підтверджено', source: 'Ігрові описи у відеогайді',
@@ -52,7 +52,7 @@ export function createOrbEditor({ getProfile, getCatalog, escape: esc }) {
   }
   function render() {
     const text = s(), u = unit(), p = getProfile();
-    if (!supportsOrb(u)) return `<section class="panel orb-panel"><h2>${text.title}</h2><p class="muted">${text.unavailable}</p></section>`;
+    if (!supportsOrb(u)) return '';
     const level = p.levels[unitId], unlocked = Number.isInteger(level) && level >= ORB_MIN_LEVEL;
     const active = orbById(draft.orbId);
     return `<section class="panel orb-panel"><div class="section-heading"><h2>${text.title}</h2><span class="mini-tag">${text.level}: ${level ?? '—'} / 10 000</span></div>
