@@ -340,6 +340,7 @@ dialog label{margin-bottom:17px}
 .equipment-unlock p{font-size:12px;line-height:1.6}.equipment-unlock .checkbox-label{display:flex;align-items:center;flex-direction:row;gap:10px}
 .equipment-unlock input[type=checkbox]{width:20px;height:20px;flex-shrink:0;accent-color:var(--accent)}
 .equipment-slot .notice{font-size:12px;line-height:1.6}
+.equipment-runes{border-top:1px solid var(--border);margin-top:22px;padding-top:2px}.equipment-runes .equipment-lines{margin-bottom:10px}.amber-text{color:#d6bf8e}
 .equipment-unique{border-top:1px solid var(--border);margin-top:22px;padding-top:2px}.equipment-unique>label{margin-bottom:12px}.equipment-unique>small{display:block}.equipment-slot details{margin-top:20px;font-size:12px;color:var(--muted)}
 .orb-panel{margin-bottom:20px;font-size:12px;line-height:1.6}.orb-panel>label{margin:16px 0}.orb-panel a{color:var(--accent)}.orb-panel .checkbox-label{display:flex;flex-direction:row;align-items:center;gap:10px}.orb-panel input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}.orb-panel .form-grid small{display:block}
 @media(max-width:1050px){.equipment-grid{grid-template-columns:minmax(0,1fr)}}

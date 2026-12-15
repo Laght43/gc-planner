@@ -96,6 +96,8 @@ let storageError = '', corrupt = null, draft = null, draftKey = 'general', edito
 const equipmentEditor = createEquipmentEditor({
   getCatalog: () => catalog,
   getProfile: () => state.profile,
+  // "One per deck" runes are checked against the active build.
+  getDeckUnitIds: () => active().variants.general.map(e => e.unitId),
   escape,
   onSave: (id, loadout, orbDraft) => {
     const next = clone(state.profile);

@@ -3,6 +3,8 @@ import { createOrbEditor } from './orbs-ui.js';
 import { orbById, orbLabel } from './orbs.js';
 import { RARITIES, LINE_LIMITS, MAX_IMPORTED_LINES, MAX_EQUIPMENT_LEVEL, EQUIPMENT_SOURCE, UNIQUE_PROPERTIES, equipmentStat, equipmentLabel, equipmentUnit,
   supportsEquipment, needsEquipmentUnlock, emptyEquipment, allowedStats, validateEquipment } from './equipment.js';
+import { RUNES, RUNE_DUNGEONS, MAX_RUNE_SOCKETS, runeById, runeLabel, dungeonLabel, runeUnitLabel, isIntegerRune, runeScope, runeFitsSlot, runeInactive,
+  missingGrantRune, runeGrantFor, validRuneValue, deckRuneConflicts, RUNE_FREE_RARITIES } from './runes.js';
 
 const STRINGS = {
   en: {
@@ -23,7 +25,18 @@ const STRINGS = {
     normal: 'Normal', legendary: 'Legendary', epic: 'Epic', chain: 'Applies to units using chain attacks.',
     multishot: 'Archer heroes only; does not apply to every archer ability.',
     dialogTitle: name => `${name}: equipment`, addItems: 'Add items', weaponShort: 'Weapon', accessoryShort: 'Accessory', orbShort: 'Orb',
-    lvl: 'lvl', summaryAria: name => `${name}: edit equipment`
+    lvl: 'lvl', summaryAria: name => `${name}: edit equipment`,
+    runes: 'Runes', runesUnknown: 'Runes are not recorded for this item. An unrecorded list does not mean the item has none.', recordRunes: 'Record runes',
+    addRune: '+ Add rune', removeRune: 'Remove rune', chooseRune: 'Select rune…', rune: 'Rune', runeShort: 'runes',
+    onePerDeck: 'One per deck', onePerUnit: 'One per unit', runeInactive: name => `Placed correctly, but the effect works only on ${name}.`,
+    grantInactive: 'This rune does nothing on this unit: it lets the item be worn by another unit type.',
+    range: (min, max, unit) => `Range: ${min} to ${max} ${unit}`,
+    needGrant: { tower: 'Without a rune, towers wear B–S items only. Add “Can be equipped to towers” for L/E/U.', 'town-archers': 'Without a rune, Town Archers wear B–S items only. Add “Can be equipped to Town Archers” (bow or accessory) for L/E/U.' },
+    recordGrant: 'Towers and Town Archers wear L/E/U items only with a special rune. Record this item’s runes to check it.',
+    runeIncomplete: n => `Rune ${n}: select a rune and enter a value within its range.`,
+    runeSlot: n => `Rune ${n} does not fit this item.`, runeTwice: name => `“${name}” can be used only once on this unit.`,
+    deckConflict: (rune, names) => `“${rune}” is one per deck, but the active build already has it on: ${names}.`,
+    runesNote: 'Runes: up to 2 per item. List, ranges and limits are supplied by the project owner; “one per deck” is checked against the active build.'
   },
   uk: {
     title: 'Спорядження', sub: 'Інвентар того, що надіто на ваших юнітів. Це лише облік: цілі та план витрат його поки не враховують.', rulesTitle: 'Правила запису та джерела', unit: 'Юніт',
@@ -43,7 +56,18 @@ const STRINGS = {
     normal: 'Звичайні', legendary: 'Легендарні', epic: 'Епічні', chain: 'Для юнітів із ланцюговими атаками.',
     multishot: 'Лише для героїв-лучників; діє не на всі їхні вміння.',
     dialogTitle: name => `${name}: спорядження`, addItems: 'Додати предмети', weaponShort: 'Зброя', accessoryShort: 'Аксесуар', orbShort: 'Орб',
-    lvl: 'рів.', summaryAria: name => `${name}: редагувати спорядження`
+    lvl: 'рів.', summaryAria: name => `${name}: редагувати спорядження`,
+    runes: 'Руни', runesUnknown: 'Руни цього предмета не записані. Це не означає, що рун на ньому немає.', recordRunes: 'Записати руни',
+    addRune: '+ Додати руну', removeRune: 'Прибрати руну', chooseRune: 'Оберіть руну…', rune: 'Руна', runeShort: 'руни',
+    onePerDeck: 'Одна на колоду', onePerUnit: 'Одна на юніта', runeInactive: name => `Руна вставлена коректно, але діє лише на ${name}.`,
+    grantInactive: 'На цьому юніті руна нічого не дає: вона дозволяє надіти предмет іншому типу юнітів.',
+    range: (min, max, unit) => `Діапазон: від ${min} до ${max} ${unit}`,
+    needGrant: { tower: 'Без руни вежі носять лише предмети B–S. Для L/E/U додайте руну «Можна надіти на вежі».', 'town-archers': 'Без руни міські лучники носять лише предмети B–S. Для L/E/U додайте руну «Можна надіти на міських лучників» (лук або аксесуар).' },
+    recordGrant: 'Вежі та міські лучники носять L/E/U лише зі спеціальною руною. Запишіть руни предмета, щоб планер це перевірив.',
+    runeIncomplete: n => `Руна ${n}: оберіть руну та введіть значення в її діапазоні.`,
+    runeSlot: n => `Руна ${n} не підходить до цього предмета.`, runeTwice: name => `«${name}» можна використати лише один раз на цьому юніті.`,
+    deckConflict: (rune, names) => `«${rune}» — одна на колоду, а в активному білді вона вже є на: ${names}.`,
+    runesNote: 'Руни: до 2 на предмет. Перелік, діапазони й обмеження надав власник проєкту; «одна на колоду» перевіряється для активного білду.'
   }
 };
 export const equipmentText = () => STRINGS[getLang()];
@@ -53,7 +77,7 @@ export const equipmentText = () => STRINGS[getLang()];
 export function equipmentSummary(unit, profile, { escape: esc, icon }) {
   if (!supportsEquipment(unit)) return '';
   const s = equipmentText(), gear = profile.equipment?.[unit.id], orbId = profile.orbs?.assignments?.[unit.id];
-  const chip = (slot, item) => `<span class="gear-chip"><b class="rarity rarity-${esc(item.rarity)}">${esc(item.rarity)}</b>${s[`${slot}Short`]}${item.level === null || item.level === undefined ? '' : ` · ${s.lvl} ${item.level}`}</span>`;
+  const chip = (slot, item) => `<span class="gear-chip"><b class="rarity rarity-${esc(item.rarity)}">${esc(item.rarity)}</b>${s[`${slot}Short`]}${item.level === null || item.level === undefined ? '' : ` · ${s.lvl} ${item.level}`}${item.runes?.length ? ` · ◆${item.runes.length}` : ''}</span>`;
   const chips = [
     ...['weapon', 'accessory'].filter(slot => gear?.[slot]).map(slot => chip(slot, gear[slot])),
     ...(orbId ? [`<span class="gear-chip orb">${s.orbShort}: ${esc(orbLabel(orbById(orbId) ?? { en: orbId, uk: orbId }))}</span>`] : [])
@@ -61,7 +85,7 @@ export function equipmentSummary(unit, profile, { escape: esc, icon }) {
   return `<button type="button" class="gear-summary${chips.length ? '' : ' gear-empty'}" data-action="open-equipment" data-id="${esc(unit.id)}" aria-label="${esc(s.summaryAria(unit.name))}" title="${esc(s.summaryAria(unit.name))}">${icon('sword')}${chips.length ? chips.join('') : `<span class="gear-add">${s.addItems}</span>`}</button>`;
 }
 
-export function createEquipmentEditor({ getCatalog, getProfile, onSave, escape: esc }) {
+export function createEquipmentEditor({ getCatalog, getProfile, getDeckUnitIds = () => [], onSave, escape: esc }) {
   let selected = '', draft = null, original = '', error = '';
   const orbEditor = createOrbEditor({ getProfile, getCatalog, escape: esc });
   const getUnit = () => getCatalog().units.find(u => u.id === selected);
@@ -88,6 +112,11 @@ export function createEquipmentEditor({ getCatalog, getProfile, onSave, escape: 
         line.statId = data.get(`${slot}:stat:${i}`);
         const raw = data.get(`${slot}:value:${i}`);
         line.value = raw === null || !String(raw).trim() ? null : Number(String(raw).trim().replace(',', '.'));
+      });
+      (item.runes ?? []).forEach((entry, i) => {
+        entry.runeId = data.get(`${slot}:rune:${i}`) ?? entry.runeId;
+        const r = runeById(entry.runeId), raw = data.get(`${slot}:rune-value:${i}`);
+        entry.value = r?.fixedValue ?? (raw === null || !String(raw).trim() ? null : Number(String(raw).trim().replace(',', '.')));
       });
       const uniqueId = data.get(`${slot}:unique-stat`);
       if (uniqueId !== null) {
@@ -117,6 +146,32 @@ export function createEquipmentEditor({ getCatalog, getProfile, onSave, escape: 
       ${item.unique ? `<button type="button" class="text-button equipment-link" data-action="equipment-remove-unique" data-slot="${slot}">${s.removeUnique}</button>` : ''}
     </div>`;
   }
+  function runePanel(slot, item) {
+    const s = equipmentText(), unit = getUnit(), catalog = getCatalog();
+    const grant = runeGrantFor(unit), aboveS = !RUNE_FREE_RARITIES.includes(item.rarity);
+    if (!Array.isArray(item.runes)) return `<div class="equipment-runes"><h3>${s.runes}</h3><p class="muted">${s.runesUnknown}</p>
+      ${grant && aboveS ? `<p class="notice amber-note">${s.recordGrant}</p>` : ''}
+      <button type="button" class="button secondary" data-action="equipment-record-runes" data-slot="${slot}">${s.recordRunes}</button></div>`;
+    const fitting = RUNES.filter(r => runeFitsSlot(r, slot, selected));
+    const label = r => `${runeLabel(r)}${r.unit === 'effect' ? '' : r.fixedValue !== undefined ? ` +${r.fixedValue}` : ` (${r.min}…${r.max} ${runeUnitLabel(r)})`}${runeScope(r, catalog) ? ` — ${runeScope(r, catalog)}` : ''}`;
+    const rows = item.runes.map((entry, i) => {
+      const r = runeById(entry.runeId);
+      const notes = r ? [r.limit === 'deck' ? s.onePerDeck : r.limit === 'unit' ? s.onePerUnit : '', runeScope(r, catalog)].filter(Boolean).join(' · ') : '';
+      const inactive = r && runeInactive(r, unit) ? (r.target ? s.runeInactive(catalog.units.find(u => u.id === r.target)?.name ?? r.target) : s.grantInactive) : '';
+      return `<div class="equipment-line"><label>${s.rune} ${i + 1}<select name="${slot}:rune:${i}" data-equipment-refresh required>${option('', s.chooseRune, entry.runeId)}
+          ${r && !fitting.includes(r) ? option(r.id, label(r), entry.runeId) : ''}
+          ${Object.keys(RUNE_DUNGEONS).map(d => `<optgroup label="${esc(dungeonLabel(d))}">${fitting.filter(f => f.dungeon === d).map(f => option(f.id, label(f), entry.runeId)).join('')}</optgroup>`).join('')}</select></label>
+        ${!r ? '<span></span>' : r.unit === 'effect' ? `<p class="muted">${s.fixedEffect}</p>` : `<label>${s.value} (${runeUnitLabel(r)})<input name="${slot}:rune-value:${i}" type="number" min="${r.min}" max="${r.max}" step="${isIntegerRune(r) ? 1 : 'any'}" value="${entry.value ?? ''}" ${r.fixedValue !== undefined ? 'readonly' : ''} required></label>`}
+        <button class="icon-button" type="button" data-action="equipment-remove-rune" data-slot="${slot}" data-index="${i}" aria-label="${s.removeRune} ${i + 1}">×</button>
+        ${notes || r && r.unit !== 'effect' && r.fixedValue === undefined ? `<small class="muted equipment-line-help">${esc([notes, r && r.unit !== 'effect' && r.fixedValue === undefined ? s.range(r.min, r.max, runeUnitLabel(r)) : ''].filter(Boolean).join(' · '))}</small>` : ''}
+        ${inactive ? `<small class="equipment-line-help amber-text">${esc(inactive)}</small>` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="equipment-runes"><h3>${s.runes} <span class="muted">${item.runes.length} / ${MAX_RUNE_SOCKETS}</span></h3>
+      ${missingGrantRune(item, unit) ? `<p class="notice amber-note">${s.needGrant[grant]}</p>` : ''}
+      <div class="equipment-lines">${rows}</div>
+      <button type="button" class="button secondary" data-action="equipment-add-rune" data-slot="${slot}" ${item.runes.length >= MAX_RUNE_SOCKETS ? 'disabled' : ''}>${s.addRune}</button></div>`;
+  }
   function slotPanel(slot) {
     const s = equipmentText(), item = draft[slot], unit = getUnit();
     const locked = needsEquipmentUnlock(unit) && !draft.unlocked;
@@ -141,6 +196,7 @@ export function createEquipmentEditor({ getCatalog, getProfile, onSave, escape: 
       }).join('')}</div>
       <button type="button" class="button secondary" data-action="equipment-add-line" data-slot="${slot}" ${item.lines.length >= (limit ?? MAX_IMPORTED_LINES) ? 'disabled' : ''}>${s.addLine}</button></details>
       ${uniquePanel(slot, item)}
+      ${runePanel(slot, item)}
       ${item.legacyLines?.length ? `<details><summary>${s.legacy}</summary>${item.legacyLines.map((line, i) => `<p>${esc(equipmentLabel(equipmentStat(line.statId)))}: ${line.value} ${equipmentUnit(equipmentStat(line.statId))} <button type="button" class="text-button" data-action="equipment-remove-legacy-line" data-slot="${slot}" data-index="${i}">${s.removeLine}</button></p>`).join('')}</details>` : ''}
     </section>`;
   }
@@ -152,7 +208,7 @@ export function createEquipmentEditor({ getCatalog, getProfile, onSave, escape: 
         ${needsEquipmentUnlock(getUnit()) ? `<section class="panel equipment-unlock"><label class="checkbox-label"><input type="checkbox" name="unlocked" data-equipment-refresh ${draft.unlocked ? 'checked' : ''}>${s.unlock}</label><p class="muted">${s.unlockHelp}</p></section>` : ''}
         <div class="equipment-grid">${slotPanel('weapon')}${slotPanel('accessory')}</div>
         ${orbEditor.render()}
-        <details class="hint"><summary><span>ⓘ ${s.rulesTitle}</span></summary><div class="hint-body equipment-notes"><p>${s.note}</p><p class="muted">${s.rules}</p><p class="muted">${s.partial}</p><a href="${EQUIPMENT_SOURCE}" target="_blank" rel="noopener noreferrer">${s.source} ↗</a></div></details>
+        <details class="hint"><summary><span>ⓘ ${s.rulesTitle}</span></summary><div class="hint-body equipment-notes"><p>${s.note}</p><p class="muted">${s.rules}</p><p class="muted">${s.runesNote}</p><p class="muted">${s.partial}</p><a href="${EQUIPMENT_SOURCE}" target="_blank" rel="noopener noreferrer">${s.source} ↗</a></div></details>
         <p class="form-error" role="alert">${esc(error)}</p><div class="dialog-actions"><button class="button secondary" type="button" data-action="equipment-discard">${s.cancel}</button><button class="button primary" type="submit">${s.save}</button></div>
       </form>`;
   }
@@ -163,12 +219,15 @@ export function createEquipmentEditor({ getCatalog, getProfile, onSave, escape: 
     if (!['weapon', 'accessory'].includes(slot)) return false;
     if (name === 'equipment-add-item') {
       if (needsEquipmentUnlock(getUnit()) && !draft.unlocked) throw new Error(equipmentText().unlockFirst);
-      draft[slot] = { rarity: 'B', level: null, lines: [] };
+      draft[slot] = { rarity: 'B', level: null, lines: [], runes: [] };
     }
     if (name === 'equipment-remove-item') draft[slot] = null;
     if (name === 'equipment-add-line' && draft[slot] && draft[slot].lines.length < (draft[slot].rarity === 'U' ? 3 : LINE_LIMITS[draft[slot].rarity])) draft[slot].lines.push({ statId: '', value: null });
     if (name === 'equipment-remove-line' && draft[slot]) draft[slot].lines.splice(Number(button.dataset.index), 1);
     if (name === 'equipment-remove-unique' && draft[slot]) draft[slot].unique = null;
+    if (name === 'equipment-record-runes' && draft[slot] && !Array.isArray(draft[slot].runes)) draft[slot].runes = [];
+    if (name === 'equipment-add-rune' && Array.isArray(draft[slot]?.runes) && draft[slot].runes.length < MAX_RUNE_SOCKETS) draft[slot].runes.push({ runeId: '', value: null });
+    if (name === 'equipment-remove-rune' && Array.isArray(draft[slot]?.runes)) draft[slot].runes.splice(Number(button.dataset.index), 1);
     if (name === 'equipment-remove-legacy-line' && draft[slot]?.legacyLines) draft[slot].legacyLines.splice(Number(button.dataset.index), 1);
     return true;
   }
@@ -183,14 +242,43 @@ export function createEquipmentEditor({ getCatalog, getProfile, onSave, escape: 
           const stat = equipmentStat(line.statId);
           if (stat?.fixedValue !== undefined) line.value = stat.fixedValue;
         });
+        item?.runes?.forEach(entry => {
+          const r = runeById(entry.runeId);
+          if (r?.fixedValue !== undefined) entry.value = r.fixedValue;
+        });
       }
       return true;
     }
     return false;
   }
+  // Specific messages before the generic validator, so the owner sees which rune to fix.
+  function checkRunes() {
+    const s = equipmentText(), unit = getUnit(), used = new Set();
+    let n = 0;
+    for (const slot of ['weapon', 'accessory']) {
+      const item = draft[slot];
+      if (!item) continue;
+      if (missingGrantRune(item, unit)) throw new Error(s.needGrant[runeGrantFor(unit)]);
+      for (const entry of item.runes ?? []) {
+        n++;
+        const r = runeById(entry.runeId);
+        if (!r || !validRuneValue(r, entry.value)) throw new Error(s.runeIncomplete(n));
+        if (!runeFitsSlot(r, slot, selected)) throw new Error(s.runeSlot(n));
+        if (r.limit && used.has(r.id)) throw new Error(s.runeTwice(runeLabel(r)));
+        used.add(r.id);
+      }
+    }
+    const deck = getDeckUnitIds();
+    if (!deck.includes(selected)) return;
+    const equipment = { ...getProfile().equipment, [selected]: draft };
+    const conflict = deckRuneConflicts(equipment, deck).find(c => c.unitIds.includes(selected));
+    if (conflict) throw new Error(s.deckConflict(runeLabel(runeById(conflict.runeId)),
+      conflict.unitIds.filter(id => id !== selected).map(id => getCatalog().units.find(u => u.id === id)?.name ?? id).join(', ')));
+  }
   function save() {
     capture();
     try {
+      checkRunes();
       validateEquipment({ [selected]: draft }, getCatalog());
       onSave(selected, structuredClone(draft), orbEditor.getDraft()); original = JSON.stringify(draft); orbEditor.markSaved(); error = '';
       return true;

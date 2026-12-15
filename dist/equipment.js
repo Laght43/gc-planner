@@ -1,4 +1,5 @@
 import { getLang } from './i18n.js';
+import { validateItemRunes } from './runes.js';
 
 export const EQUIPMENT_SOURCE = 'https://grow-castle.fandom.com/wiki/Hero_Items';
 export const RARITIES = ['B', 'A', 'S', 'L', 'E', 'U'];
@@ -135,7 +136,7 @@ export function migrateEquipmentState(state) {
 const message = (en, uk) => getLang() === 'uk' ? uk : en;
 export function validateEquipment(equipment, catalog = null) {
   if (equipment === undefined) return; // Existing v2 backups remain valid.
-  const fail = () => { throw new Error(message('Invalid equipment: check unit, slot, rarity and stat lines.', 'Некоректне спорядження: перевірте юніта, слот, рідкість та рядки бонусів.')); };
+  const fail = () => { throw new Error(message('Invalid equipment: check unit, slot, rarity, runes and stat lines.', 'Некоректне спорядження: перевірте юніта, слот, рідкість, руни та рядки бонусів.')); };
   const record = value => value && typeof value === 'object' && !Array.isArray(value);
   if (!record(equipment) || Object.keys(equipment).length > 500) fail();
   for (const [unitId, loadout] of Object.entries(equipment)) {
@@ -143,6 +144,7 @@ export function validateEquipment(equipment, catalog = null) {
     const unit = catalog?.units.find(u => u.id === unitId);
     if (catalog && !supportsEquipment(unit)) fail();
     if (!record(loadout) || typeof loadout.unlocked !== 'boolean' || Object.keys(loadout).some(k => !['unlocked', 'weapon', 'accessory'].includes(k))) fail();
+    const perUnitRunes = new Set();
     for (const slot of ['weapon', 'accessory']) {
       const item = loadout[slot];
       if (item === null) continue;
@@ -157,6 +159,7 @@ export function validateEquipment(equipment, catalog = null) {
             s.unit === 'count' && !Number.isSafeInteger(value)) || s.fixedValue !== undefined && value !== s.fixedValue) fail();
       }
       if (item.rarity === 'U' && item.lines.length > 3) fail();
+      validateItemRunes(item, slot, unitId, unit, perUnitRunes, fail);
       if (unit && needsEquipmentUnlock(unit) && !loadout.unlocked) fail();
       let normal = 0, legendary = 0, epic = 0;
       for (const line of item.lines) {
