@@ -458,7 +458,7 @@ function dataPage() {
     `<div class="data-grid"><section class="panel"><span class="accent-icon">${icon('download')}</span><h2>${s.backupHeading}</h2><p>${s.backupBody}</p><button class="button primary" data-action="export">${icon('download')} ${s.btnExportData}</button><small class="block muted">${s.lastSavedPrefix} ${state.updatedAt ? date(state.updatedAt) : s.notSavedYet}</small></section>
     <section class="panel"><span class="accent-icon">${icon('upload')}</span><h2>${s.restoreHeading}</h2><p>${s.restoreBody}</p><label class="button secondary file-button">${icon('upload')} ${s.btnChooseJson}<input type="file" id="import-file" accept=".json,application/json"></label><small class="block muted">${s.restoreHint}</small></section></div>
     ${corrupt !== null ? `<section class="panel"><h2>${s.corruptHeading}</h2><p>${s.corruptBody}</p><button class="button secondary" data-action="export-corrupt">${s.btnDownloadOriginal}</button><button class="button secondary" data-action="clear-corrupt">${s.btnStartFreshSave}</button></section>` : ''}
-    ${previousSave() ? `<section class="panel"><h2>${s.previousBackupHeading}</h2><p>${s.previousBackupBody}</p><button class="button secondary" data-action="export-previous">${s.btnDownloadPrevious}</button></section>` : ''}`;
+    ${previousSave() ? `<section class="panel"><h2>${s.previousBackupHeading}</h2><p>${s.previousBackupBody}</p><button class="button secondary" data-action="restore-previous">${s.btnRestorePrevious}</button></section>` : ''}`;
 }
 function showDialog(title, body, wide = false) {
   const modal=$('#modal'); modal.classList.toggle('wide-dialog',!!wide); modal.classList.toggle('xl-dialog',wide==='xl'); dialogTitle = title;
@@ -613,6 +613,20 @@ function download(content, name) {
   const url=URL.createObjectURL(new Blob([content],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+// Shows what a copy holds and replaces the current data only after a confirmation.
+// The current save becomes the previous one, so a restore can itself be undone.
+function showRestore(raw, title = ui().restoreDialogTitle, button = ui().btnRestore) {
+  const s=ui(),{state:restored,notices}=prepareState(parseBackup(raw),catalog,builtins);
+  const undoable=corrupt===null&&!demo&&!storageError;
+  const skipped=notices.length?`<div class="notice amber-note"><span><strong>${s.skippedTitle}</strong><br>${notices.map(n=>escape(loadNoticeText(n))).join('<br>')}</span></div>`:'';
+  showDialog(title,`<p>${s.restoreDialogMeta(escape(restored.profile.name), fmt(restored.profile.wave), restored.snapshots.length, restored.customPresets.length, restored.updatedAt ? date(restored.updatedAt) : '—')}</p>${skipped}<p class="muted">${undoable?s.restoreUndoHint:s.restoreDialogHint}</p><div class="dialog-actions">${undoable?`<button class="button secondary" data-action="close-modal">${s.btnCancel}</button>`:`<button class="button secondary" data-action="export">${s.btnSaveCurrentCopy}</button>`}<button class="button primary" id="confirm-import">${button}</button></div>`);
+  $('#confirm-import').onclick=async()=>{
+    if(saveInProgress)return;
+    backupPending=true;state=clone(restored);loadNotices=[];equipmentEditor.discard();demo=false;draft=null;
+    const saved=await persist(state,{allowRecovery:true});if(saved)corrupt=null;
+    $('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);
+  };
+}
 function exportState() {
   if(saveConflict && (draft || equipmentEditor.hasChanges() || document.querySelector('#modal form')))
     throw new Error(ui().finishEditsBeforeExport);
@@ -633,6 +647,13 @@ async function action(name, button) {
     return;
   }
   if(name==='export-previous'){const raw=previousSave();if(raw)download(raw,'gc-planner-before-change.json');return;}
+  if(name==='restore-previous'){
+    const raw=previousSave();if(!raw)return;
+    try{showRestore(raw,s.restorePreviousTitle,s.btnRestorePrevious);}
+    // An old or damaged copy cannot be opened here, but it must stay reachable.
+    catch(err){showDialog(s.previousBackupHeading,`<p>${escape(err instanceof SyntaxError?s.previousDamaged:err.message)}</p><p class="muted">${s.previousUnreadable}</p><div class="dialog-actions"><button class="button secondary" data-action="export-previous">${s.btnDownloadOriginal}</button></div>`);}
+    return;
+  }
   if(name==='load-latest') {
     if(!confirm(s.confirmLoadLatest)) return;
     const raw=saveStore.current();
@@ -852,9 +873,7 @@ document.addEventListener('change',async event=>{
     if(el.dataset.field==='mode'||el.dataset.field==='unitId'){captureDraft();render();}
     if(el.id==='import-file'){
       const file=el.files[0];if(!file)return;checkBackupSize(file.size);
-      const {state:imported,notices}=prepareState(parseBackup(await file.text()),catalog,builtins);
-      showDialog(s.restoreDialogTitle,`<p>${s.restoreDialogMeta(escape(imported.profile.name), fmt(imported.profile.wave), imported.snapshots.length, imported.customPresets.length)}</p>${notices.length?`<div class="notice amber-note"><span><strong>${s.skippedTitle}</strong><br>${notices.map(n=>escape(loadNoticeText(n))).join('<br>')}</span></div>`:''}<p class="muted">${s.restoreDialogHint}</p><div class="dialog-actions"><button class="button secondary" data-action="export">${s.btnSaveCurrentCopy}</button><button class="button primary" id="confirm-import">${s.btnRestore}</button></div>`);
-      $('#confirm-import').onclick=async()=>{if(saveInProgress)return;backupPending=true;state=clone(imported);loadNotices=[];equipmentEditor.discard();demo=false;draft=null;const saved=await persist(state,{allowRecovery:true});if(saved)corrupt=null;$('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);};
+      showRestore(await file.text());
       el.value='';
     }
   }catch(err){toast(err.message);if(el.id==='import-file')el.value='';}

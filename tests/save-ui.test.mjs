@@ -183,12 +183,38 @@ test('failed startup validation preserves the original and a later restore backs
   await withApp(raw,async({storage,nodes,handlers})=>{
     assert.equal(storage.get(SAVE_KEY),raw);
     assert.match(nodes['#page-content'].innerHTML,/data-action="export-corrupt"/);
-    assert.doesNotMatch(nodes['#page-content'].innerHTML,/data-action="export-previous"/);
+    assert.doesNotMatch(nodes['#page-content'].innerHTML,/data-action="restore-previous"/);
     const valid=serializeBackup(fresh());
     for(const handler of handlers.change)await handler({target:{id:'import-file',dataset:{},files:[{size:valid.length,text:async()=>valid}],value:'valid.json'}});
     await nodes['#confirm-import'].onclick();
     assert.equal(storage.get(SAVE_KEY+':backup-before-change'),raw);
-    assert.match(nodes['#page-content'].innerHTML,/data-action="export-previous"/);
+    assert.match(nodes['#page-content'].innerHTML,/data-action="restore-previous"/);
     assert.equal(JSON.parse(storage.get(SAVE_KEY)).profile.name,'Initial');
+  });
+});
+
+test('previous data comes back with one confirmed button, and pressing it again undoes that',async()=>{
+  const current=serializeBackup({...fresh(),profile:{...fresh().profile,name:'Current'}}),previous=serializeBackup({...fresh(),profile:{...fresh().profile,name:'Previous'}});
+  await withApp(current,async({storage,nodes,click,route})=>{
+    const name=key=>JSON.parse(storage.get(key)).profile.name,BACKUP=SAVE_KEY+':backup-before-change';
+    storage.set(BACKUP,previous);await route('account');await route('data');
+    await click({action:'restore-previous'});
+    assert.match(nodes['#modal'].innerHTML,/Previous/);
+    assert.equal(storage.get(SAVE_KEY),current);assert.equal(storage.get(BACKUP),previous); // nothing changes before the answer
+    await nodes['#confirm-import'].onclick();
+    assert.equal(name(SAVE_KEY),'Previous');assert.equal(storage.get(BACKUP),current);
+    await click({action:'restore-previous'});await nodes['#confirm-import'].onclick();
+    assert.equal(name(SAVE_KEY),'Current');assert.equal(name(BACKUP),'Previous');
+  });
+});
+
+test('a previous copy that cannot be opened is offered as a file and changes nothing',async()=>{
+  const current=serializeBackup(fresh());
+  for(const bad of [JSON.stringify({...fresh(),schemaVersion:2}),'{broken'])await withApp(current,async({storage,nodes,click})=>{
+    storage.set(SAVE_KEY+':backup-before-change',bad);
+    await click({action:'restore-previous'});
+    assert.match(nodes['#modal'].innerHTML,/data-action="export-previous"/);
+    assert.equal(nodes['#confirm-import'].onclick,undefined);
+    assert.equal(storage.get(SAVE_KEY),current);assert.equal(storage.get(SAVE_KEY+':backup-before-change'),bad);
   });
 });
