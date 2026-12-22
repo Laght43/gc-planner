@@ -450,14 +450,15 @@ function waveChart(snaps) {
   const line=coords.map(p=>`${p.x},${p.y}`).join(' ');
   return `<div class="chart"><svg viewBox="0 0 960 220" role="img" aria-label="${escape(s.chartAria(fmt(points[0].profile.wave), fmt(points.at(-1).profile.wave)))}"><defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#b8f178" stop-opacity=".2"/><stop offset="100%" stop-color="#b8f178" stop-opacity="0"/></linearGradient></defs>${[35,107,180].map((y,i)=>`<line x1="70" x2="920" y1="${y}" y2="${y}" stroke="#2b3631" stroke-dasharray="3 5"/><text x="0" y="${y+4}" fill="#97a59c" font-size="12">${fmt(max-(max-min)*i/2)}</text>`).join('')}<polygon points="70,190 ${line} 920,190" fill="url(#chart-fill)"/><polyline points="${line}" fill="none" stroke="#b8f178" stroke-width="3"/>${coords.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="#b8f178"><title>${escape(date(p.s.createdAt))}: ${fmt(p.s.profile.wave)}</title></circle>`).join('')}<text x="70" y="215" fill="#97a59c" font-size="12">${escape(new Date(start).toLocaleDateString(getLocale()))}</text><text x="920" y="215" text-anchor="end" fill="#97a59c" font-size="12">${escape(new Date(end).toLocaleDateString(getLocale()))}</text></svg></div>`;
 }
+// The copy made before the data was last replaced; most players never have one.
+const previousSave = () => { try { return localStorage.getItem(KEY+':backup-before-change'); } catch { return null; } };
 function dataPage() {
   const s = ui();
   return heading(s.dataEyebrow, s.dataTitle, s.dataSub) +
     `<div class="data-grid"><section class="panel"><span class="accent-icon">${icon('download')}</span><h2>${s.backupHeading}</h2><p>${s.backupBody}</p><button class="button primary" data-action="export">${icon('download')} ${s.btnExportData}</button><small class="block muted">${s.lastSavedPrefix} ${state.updatedAt ? date(state.updatedAt) : s.notSavedYet}</small></section>
     <section class="panel"><span class="accent-icon">${icon('upload')}</span><h2>${s.restoreHeading}</h2><p>${s.restoreBody}</p><label class="button secondary file-button">${icon('upload')} ${s.btnChooseJson}<input type="file" id="import-file" accept=".json,application/json"></label><small class="block muted">${s.restoreHint}</small></section></div>
     ${corrupt !== null ? `<section class="panel"><h2>${s.corruptHeading}</h2><p>${s.corruptBody}</p><button class="button secondary" data-action="export-corrupt">${s.btnDownloadOriginal}</button><button class="button secondary" data-action="clear-corrupt">${s.btnStartFreshSave}</button></section>` : ''}
-    <section class="panel"><h2>${s.previousBackupHeading}</h2><p>${s.previousBackupBody}</p><button class="button secondary" data-action="export-previous">${s.btnDownloadPrevious}</button></section>
-    <section class="panel"><h2>${s.catalogConfigHeading}</h2><p>${s.catalogConfigBody}</p><button class="button secondary" data-action="demo">${icon('target')} ${demo ? s.btnExitDemo : s.btnViewDemo}</button></section>`;
+    ${previousSave() ? `<section class="panel"><h2>${s.previousBackupHeading}</h2><p>${s.previousBackupBody}</p><button class="button secondary" data-action="export-previous">${s.btnDownloadPrevious}</button></section>` : ''}`;
 }
 function showDialog(title, body, wide = false) {
   const modal=$('#modal'); modal.classList.toggle('wide-dialog',!!wide); modal.classList.toggle('xl-dialog',wide==='xl'); dialogTitle = title;
@@ -631,7 +632,7 @@ async function action(name, button) {
     if (equipmentEditor.action(name, button)) showEquipment();
     return;
   }
-  if(name==='export-previous'){const raw=localStorage.getItem(KEY+':backup-before-change');if(raw)download(raw,'gc-planner-before-change.json');else toast(s.toastNoPreviousBackup);return;}
+  if(name==='export-previous'){const raw=previousSave();if(raw)download(raw,'gc-planner-before-change.json');return;}
   if(name==='load-latest') {
     if(!confirm(s.confirmLoadLatest)) return;
     const raw=saveStore.current();
@@ -771,7 +772,6 @@ async function action(name, button) {
   if(name==='export')return exportState();
   if(name==='export-corrupt')return download(corrupt,'gc-planner-recovery.json');
   if(name==='clear-corrupt'){if(!confirm(s.confirmClearCorrupt))return;backupPending=true;if(await persist(state,{allowRecovery:true}))corrupt=null;render();return;}
-  if(name==='demo'){demo=!demo;page='dashboard';location.hash='dashboard';render();return;}
 }
 document.addEventListener('input',event=>{
   if(event.target.id==='picker-search'){picker.setSearch(event.target.value);return;}

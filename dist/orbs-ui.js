@@ -7,22 +7,22 @@ const STRINGS = {
     unlock: 'I have activated this unit’s orb slot in the skill tree',
     unique: 'Each orb exists once. Unequipping keeps its recorded bonuses so you can give it to another unit.',
     grey: 'Grey — unit bonuses', red: 'Red — orb abilities', green: 'Green — global skill levels',
-    value: 'Bonus', range: 'Allowed range', owned: 'Equipped by', pending: 'range not verified', source: 'In-game descriptions in video guide',
+    value: 'Bonus', range: 'Possible value', owned: 'Equipped by', pending: 'bonus unknown', source: 'In-game descriptions in video guide',
     restriction: 'Element required', physical: 'Physical', cold: 'Ice', lightning: 'Lightning', fire: 'Fire', poison: 'Poison',
-    compatibility: 'Match the orb color and element to your in-game unit. Complete promotion-specific compatibility is not modeled yet.',
-    cooldown: 'Base ability cooldown: 10 seconds. Cooldown modifiers are not calculated.',
-    incomplete: 'Orbs with unverified roll ranges are disabled until the ranges are confirmed.'
+    compatibility: 'Match the orb color and element to your in-game unit. The planner does not check every promotion.',
+    cooldown: 'Base ability cooldown: 10 seconds. Cooldown bonuses are not counted.',
+    incomplete: 'Some orbs cannot be chosen yet: we do not know their exact bonuses.'
   },
   uk: {
     title: 'Орб', none: 'Без орба', level: 'Рівень юніта', locked: 'Потрібен рівень юніта 10 000. Спочатку вкажіть його на сторінці «Акаунт».',
     unlock: 'Я відкрив слот орба цього юніта в дереві навичок',
     unique: 'Кожен орб є в одному екземплярі. Після зняття його бонуси зберігаються, щоб надягнути його на іншого юніта.',
     grey: 'Сірі — бонуси юніта', red: 'Червоні — вміння орба', green: 'Зелені — загальні рівні вмінь',
-    value: 'Бонус', range: 'Дозволений діапазон', owned: 'Надітий на', pending: 'діапазон не підтверджено', source: 'Ігрові описи у відеогайді',
+    value: 'Бонус', range: 'Можливе значення', owned: 'Надітий на', pending: 'бонус невідомий', source: 'Ігрові описи у відеогайді',
     restriction: 'Потрібна стихія', physical: 'Фізична', cold: 'Лід', lightning: 'Блискавка', fire: 'Вогонь', poison: 'Отрута',
-    compatibility: 'Звіряйте колір і стихію орба з юнітом у грі. Повна сумісність із кожною гілкою підвищення поки не змодельована.',
-    cooldown: 'Базова перезарядка вміння: 10 секунд. Модифікатори перезарядки не розраховуються.',
-    incomplete: 'Орби з непідтвердженими діапазонами недоступні до їх перевірки.'
+    compatibility: 'Звіряйте колір і стихію орба з юнітом у грі. Планер перевіряє не всі підвищення.',
+    cooldown: 'Базова перезарядка вміння: 10 секунд. Бонуси до перезарядки не враховуються.',
+    incomplete: 'Деякі орби поки не можна обрати: ми не знаємо їхніх точних бонусів.'
   }
 };
 export function createOrbEditor({ getProfile, getCatalog, escape: esc }) {

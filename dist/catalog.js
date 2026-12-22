@@ -49,14 +49,14 @@ export function validateCatalog(c) {
 /** `limits: false` accepts targets above the cap: a lowered cap must not make a stored build unreadable. */
 export function validateEntryReference(entry, catalog, { limits = true } = {}) {
   const u = unitById(catalog, entry.unitId);
-  assert(u, msg(`Unit ${entry.name || entry.unitId} is missing from the catalog.`, `Юніт ${entry.name || entry.unitId} відсутній у каталозі.`));
-  assert(catalog.roles.some(r => r.id === entry.roleId), msg(`${u.name}: role is missing from the catalog.`, `${u.name}: роль відсутня в каталозі.`));
-  assert(catalog.targetModes.some(m => m.id === entry.mode), msg(`${u.name}: target mode is missing from the catalog.`, `${u.name}: тип цілі відсутній у каталозі.`));
-  assert(entry.promotionId === null || supportsPromotion(u) && !!promotionById(u, entry.promotionId), msg(`${u.name}: promotion does not belong to this base unit.`, `${u.name}: promotion не належить цьому базовому юніту.`));
+  assert(u, msg(`The planner has no unit ${entry.name || entry.unitId}.`, `У планері немає юніта ${entry.name || entry.unitId}.`));
+  assert(catalog.roles.some(r => r.id === entry.roleId), msg(`${u.name}: unknown role.`, `${u.name}: невідома роль.`));
+  assert(catalog.targetModes.some(m => m.id === entry.mode), msg(`${u.name}: unknown target type.`, `${u.name}: невідомий тип цілі.`));
+  assert(entry.promotionId === null || supportsPromotion(u) && !!promotionById(u, entry.promotionId), msg(`${u.name}: this unit has no such promotion.`, `${u.name}: такого підвищення в цього юніта немає.`));
   if (limits && entry.mode === 'fixed') {
     const min = minLevel(u);
     if (min > 1) assert(entry.value >= min, msg(`${u.name}: minimum level is +${min}.`, `${u.name}: мінімальний рівень +${min}.`));
-    if (u.maxLevel !== null) assert(entry.value <= u.maxLevel, msg(`${u.name}: target exceeds cap of ${u.maxLevel}.`, `${u.name}: ціль перевищує задану межу ${u.maxLevel}.`));
+    if (u.maxLevel !== null) assert(entry.value <= u.maxLevel, msg(`${u.name}: the target is above the max level ${u.maxLevel}.`, `${u.name}: ціль вища за максимальний рівень ${u.maxLevel}.`));
   }
 }
 export function slotUsage(entries, catalog) {
@@ -64,7 +64,7 @@ export function slotUsage(entries, catalog) {
 }
 export function validateDeck(entries, catalog) {
   for (const slot of slotUsage(entries, catalog)) if (slot.slotLimit !== null)
-    assert(slot.used <= slot.slotLimit, msg(`${slot.name} (${slot.id}): ${slot.used} entries, limit is ${slot.slotLimit}. Adjust the deck or slot settings.`, `${slot.name} (${slot.id}): ${slot.used} записів, ліміт ${slot.slotLimit}. Змініть набір або налаштування слотів.`));
+    assert(slot.used <= slot.slotLimit, msg(`${slot.name}: ${slot.used} units, but only ${slot.slotLimit} fit. Remove the extra ones.`, `${slot.name}: юнітів ${slot.used}, а місць лише ${slot.slotLimit}. Приберіть зайвих.`));
 }
 export function minLevel(unit) { return unit?.id === 'devil-horn' ? 1 : 0; }
 export function levelLimit(unit) { return unit?.maxLevel ?? 1_000_000_000; }

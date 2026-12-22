@@ -60,7 +60,7 @@ test('first run: targets can be postponed or imported, and a bad import never bl
     await app.change({ id: 'wizard-import', files: [file('{"format":"other"}')] });
     assert.match(app.modal(), /not a GC Planner build/);
     await app.change({ id: 'wizard-import', files: [file(JSON.stringify(build))] });
-    assert.match(app.modal(), /Shared · 1 entries/); assert.match(app.modal(), /value="import" checked/);
+    assert.match(app.modal(), /Shared · 1 units/); assert.match(app.modal(), /value="import" checked/);
     await app.submit('wizard-form', { goal: 'import' });
     const saved = app.save();
     assert.equal(saved.customPresets[0].name, 'Shared'); assert.equal(saved.activePreset, saved.customPresets[0].id);
@@ -148,7 +148,7 @@ test('a build travels by link and by file, and is confirmed before it is added',
     await app.click({ action: 'import-build-confirm' });
     assert.equal(app.save().customPresets.length, 2);
     await app.change({ id: 'build-import', files: [{ size: 5e6, text: async () => file }] });
-    assert.match(app.toast(), /1 MB/); assert.equal(app.save().customPresets.length, 2);
+    assert.match(app.toast(), /too large/); assert.equal(app.save().customPresets.length, 2);
   });
 });
 

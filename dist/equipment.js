@@ -119,7 +119,7 @@ export function allowedStats(rarity, unit) {
 const message = (en, uk) => getLang() === 'uk' ? uk : en;
 export function validateEquipment(equipment, catalog = null) {
   if (equipment === undefined) return; // Snapshots carry no gear.
-  const fail = () => { throw new Error(message('Invalid equipment: check unit, slot, rarity, runes and stat lines.', 'Некоректне спорядження: перевірте юніта, слот, рідкість, руни та рядки бонусів.')); };
+  const fail = () => { throw new Error(message('Check the item: something in its rarity, bonuses or runes is wrong.', 'Перевірте предмет: щось не так із рідкістю, бонусами або рунами.')); };
   const record = value => value && typeof value === 'object' && !Array.isArray(value);
   if (!record(equipment) || Object.keys(equipment).length > 500) fail();
   for (const [unitId, loadout] of Object.entries(equipment)) {

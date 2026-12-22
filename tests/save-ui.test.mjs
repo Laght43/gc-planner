@@ -94,10 +94,10 @@ test('an adjusted save backs up the original browser bytes; an import backs up t
   });
 });
 
-test('a v2 save is not touched: it can be downloaded and names the version problem',async()=>{
+test('a v2 save is not touched: it can be downloaded and the page says why it does not open',async()=>{
   const raw=JSON.stringify({...fresh(),schemaVersion:2,catalog});
   await withApp(raw,async({storage,nodes,submitProfile})=>{
-    assert.match(nodes['#app'].innerHTML,/Unsupported file version: 2/);
+    assert.match(nodes['#app'].innerHTML,/older GC Planner/);
     assert.match(nodes['#page-content'].innerHTML,/data-action="export-corrupt"/);
     await submitProfile('Typed over',1);
     assert.equal(storage.get(SAVE_KEY),raw);
@@ -182,11 +182,13 @@ test('failed startup validation preserves the original and a later restore backs
   const invalid=fresh();invalid.profile.levels.thor='invalid';const raw=serializeBackup(invalid);
   await withApp(raw,async({storage,nodes,handlers})=>{
     assert.equal(storage.get(SAVE_KEY),raw);
-    assert.match(nodes['#page-content'].innerHTML,/Damaged save recovery/);
+    assert.match(nodes['#page-content'].innerHTML,/data-action="export-corrupt"/);
+    assert.doesNotMatch(nodes['#page-content'].innerHTML,/data-action="export-previous"/);
     const valid=serializeBackup(fresh());
     for(const handler of handlers.change)await handler({target:{id:'import-file',dataset:{},files:[{size:valid.length,text:async()=>valid}],value:'valid.json'}});
     await nodes['#confirm-import'].onclick();
     assert.equal(storage.get(SAVE_KEY+':backup-before-change'),raw);
+    assert.match(nodes['#page-content'].innerHTML,/data-action="export-previous"/);
     assert.equal(JSON.parse(storage.get(SAVE_KEY)).profile.name,'Initial');
   });
 });

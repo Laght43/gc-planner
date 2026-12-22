@@ -109,7 +109,7 @@
   "targetModes": [
     {
       "id": "ratio",
-      "name": "Ratio × wave",
+      "name": "Share of the wave",
       "enabled": true
     },
     {

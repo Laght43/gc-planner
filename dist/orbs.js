@@ -36,7 +36,7 @@ const validId = id => /^[a-z0-9][a-z0-9-]{0,79}$/.test(id) && !['constructor', '
 export function validateOrbState(profile, catalog = null) {
   if (profile.orbs === undefined) return;
   const state = profile.orbs;
-  const fail = () => { throw new Error(msg('Invalid orb data or bonus outside its allowed range.', 'Некоректні дані орба або бонус поза дозволеним діапазоном.')); };
+  const fail = () => { throw new Error(msg('Check the orb: its bonus must be within the shown limits.', 'Перевірте орб: бонус має бути в указаних межах.')); };
   if (!record(state) || !['inventory','assignments','unlocks'].every(k => record(state[k])) || Object.keys(state).some(k => !['inventory','assignments','unlocks'].includes(k)) ||
       Object.keys(state.inventory).length > ORBS.length || Object.keys(state.assignments).length > 500 || Object.keys(state.unlocks).length > 500) fail();
   for (const [id, item] of Object.entries(state.inventory)) {

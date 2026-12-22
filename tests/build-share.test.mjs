@@ -69,7 +69,7 @@ test('imports reject foreign files, unknown units and invalid targets', () => {
   const today = { id: 'custom-x', today: '2026-11-15' };
   assert.throws(() => importBuild({ profile: {} }, catalog, today), /not a GC Planner build/);
   assert.throws(() => importBuild({ format: BUILD_FORMAT, version: 1, name: 'X', entries: [{ unitId: 'made-up-hero', mode: 'ratio', value: 0.1 }] }, catalog, today), /made-up-hero/);
-  assert.throws(() => importBuild({ format: BUILD_FORMAT, version: 1, name: 'X', entries: [{ unitId: 'mirror', mode: 'fixed', value: 500 }] }, catalog, today), /cap/);
+  assert.throws(() => importBuild({ format: BUILD_FORMAT, version: 1, name: 'X', entries: [{ unitId: 'mirror', mode: 'fixed', value: 500 }] }, catalog, today), /above the max level/);
   assert.throws(() => importBuild({ format: BUILD_FORMAT, version: 1, name: 'X', entries: [{ unitId: 'thor', mode: 'ratio', value: 'DROP' }] }, catalog, today));
   for (const bad of ['build=', 'build=%%%', 'build=' + 'A'.repeat(30000), 'presets']) assert.throws(() => decodeBuildLink(bad), /damaged/);
   // Unknown roles and foreign promotions fall back instead of breaking references.

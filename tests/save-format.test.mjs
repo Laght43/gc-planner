@@ -181,6 +181,6 @@ test('the one-off script turns a v2 export into a file the app accepts and loses
   const { state, notices } = prepareState(converted, catalog);
   assert.deepEqual(state, current);
   assert.deepEqual(notices, [{ type: 'unit', id: 'unit-custom' }]);
-  assert.throws(() => prepareState(v2, catalog), /version/);
+  assert.throws(() => prepareState(v2, catalog), /older GC Planner/);
   assert.throws(() => convertV2(current), /v2/);
 });

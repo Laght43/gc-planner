@@ -232,7 +232,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     equipmentFields.set('weapon:rarity','B');
     for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
-    assert.match(nodes['#modal'].innerHTML,/Invalid equipment/);
+    assert.match(nodes['#modal'].innerHTML,/Check the item/);
     gearSave=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(gearSave.profile.equipment.archer.weapon.rarity,'S');
     delete nodes['#equipment-form'];globalThis.FormData=realFormData;
@@ -248,7 +248,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     assert.match(nodes['#modal'].innerHTML,/value="u-thunder-hammer-count"/);
     equipmentFields.set('weapon:unique-stat','u-thor-targets-air');
     for(const f of handlers.change??[])await f({target:{hasAttribute:key=>key==='data-equipment-refresh'}});
-    assert.match(nodes['#modal'].innerHTML,/Fixed effect/);
+    assert.match(nodes['#modal'].innerHTML,/No number needed/);
     assert.doesNotMatch(nodes['#modal'].innerHTML,/name="weapon:unique-value"/);
     for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
@@ -261,7 +261,7 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     equipmentFields.set('weapon:unique-value','1.01');
     for(const f of handlers.submit??[])await f({target:{id:'equipment-form'},preventDefault(){}});
     await tick();
-    assert.match(nodes['#modal'].innerHTML,/Invalid equipment/);
+    assert.match(nodes['#modal'].innerHTML,/Check the item/);
     assert.equal(JSON.parse(storage.get('gc-planner:v1')).profile.equipment.archer.weapon.unique.value,true);
     equipmentFields.set('weapon:unique-value','0.7');
     await click({lang:'uk'});

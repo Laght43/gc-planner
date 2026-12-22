@@ -36,23 +36,23 @@ export function validatePreset(preset, catalog = null, { limits = true } = {}) {
       !preset.sourceIds.every(s => id(s)) || !Array.isArray(preset.changelog) ||
       preset.changelog.length > 100 || !preset.changelog.every(s => text(s, 2000)) ||
       !preset.variants || typeof preset.variants !== 'object' || Array.isArray(preset.variants))
-    throw new Error(msg('Invalid preset format.', 'Некоректний формат пресету.'));
+    throw new Error(msg('This build is damaged.', 'Цей білд пошкоджено.'));
   const variants = Object.entries(preset.variants);
-  if (!variants.length || variants.length > 101) throw new Error(msg('At least one target set is required.', 'Потрібен хоча б один набір цілей.'));
+  if (!variants.length || variants.length > 101) throw new Error(msg('This build is damaged.', 'Цей білд пошкоджено.'));
   for (const [key, entries] of variants) {
-    if (!(key === 'general' || /^(0|[1-9]\d?)$/.test(key)) || !Array.isArray(entries) || entries.length > 100) throw new Error(msg('Invalid DH variant.', 'Некоректний набір DH.'));
+    if (!(key === 'general' || /^(0|[1-9]\d?)$/.test(key)) || !Array.isArray(entries) || entries.length > 100) throw new Error(msg('This build is damaged.', 'Цей білд пошкоджено.'));
     const ids = new Set();
     for (const e of entries) {
       if (!e || !id(e.unitId) || ids.has(e.unitId) || !text(e.name, 100) || !e.name.trim() ||
           !MODES.includes(e.mode) || !id(e.roleId) || !(e.promotionId === null || id(e.promotionId)) ||
-          !text(e.notes, 2000)) throw new Error(msg('Check unit names, IDs, and target modes.', 'Перевірте назви, ID та типи цілей юнітів.'));
+          !text(e.notes, 2000)) throw new Error(msg('The build has a damaged or repeated unit.', 'У білді є пошкоджений або повторений юніт.'));
       ids.add(e.unitId);
-      if (typeof e.priority !== 'number') throw new Error(msg('Priority must be a number.', 'Priority має бути числом.'));
+      if (typeof e.priority !== 'number') throw new Error(msg('Priority must be a number.', 'Порядок юніта має бути числом.'));
       numberValue(e.priority, { min: 1, max: 100 });
-      if (['ratio', 'fixed'].includes(e.mode) && typeof e.value !== 'number') throw new Error(msg('Target must be a number.', 'Target має бути числом.'));
+      if (['ratio', 'fixed'].includes(e.mode) && typeof e.value !== 'number') throw new Error(msg('Target must be a number.', 'Ціль має бути числом.'));
       if (e.mode === 'ratio') numberValue(e.value, { integer: false, min: 0.000001, max: 100 });
       else if (e.mode === 'fixed') numberValue(e.value, { min: 1 });
-      else if (e.value !== null) throw new Error(msg('Value must be null for non-numeric targets.', 'Для цілі без числа value має бути null.'));
+      else if (e.value !== null) throw new Error(msg('A unit without a target cannot have a target number.', 'Юніт без цілі не може мати число цілі.'));
       if (catalog) validateEntryReference(e, catalog, { limits });
     }
     if (catalog && limits) validateDeck(entries, catalog);
@@ -161,22 +161,22 @@ export function demoProfile() {
 }
 /** Level caps are enforced where a level is entered, not here: a cap lowered in the catalog must not lock an existing account. */
 export function validateProfile(profile, catalog = null) {
-  if (!profile || typeof profile.name !== 'string' || profile.name.length > 100) throw new Error(msg('Invalid profile.', 'Некоректний профіль.'));
-  if (profile.wave !== null && typeof profile.wave !== 'number') throw new Error(msg('Wave must be a number.', 'Wave має бути числом.'));
+  if (!profile || typeof profile.name !== 'string' || profile.name.length > 100) throw new Error(msg('The account data is damaged.', 'Дані акаунта пошкоджено.'));
+  if (profile.wave !== null && typeof profile.wave !== 'number') throw new Error(msg('Wave must be a number.', 'Хвиля має бути числом.'));
   numberValue(profile.wave, { nullable: true, min: 1 });
   if (!profile.levels || Array.isArray(profile.levels) || typeof profile.levels !== 'object' ||
       Object.keys(profile.levels).length > 500 || !profile.promotions || Object.keys(profile.promotions).length > 500 || typeof profile.promotions !== 'object' || Array.isArray(profile.promotions))
-    throw new Error(msg('Invalid levels or promotions.', 'Некоректні рівні або promotions.'));
+    throw new Error(msg('Levels or promotions are damaged.', 'Рівні або підвищення пошкоджено.'));
   for (const [id, level] of Object.entries(profile.levels)) {
-    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || ['constructor', 'prototype'].includes(id)) throw new Error(msg('Invalid unit ID.', 'Некоректний ID юніта.'));
-    if (level !== null && typeof level !== 'number') throw new Error(msg('Level must be a number or null.', 'Рівень має бути числом або null.'));
-    if(catalog && !unitById(catalog,id)) throw new Error(msg(`Unit ${id} is missing from the catalog.`, `Юніт ${id} відсутній у каталозі.`));
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || ['constructor', 'prototype'].includes(id)) throw new Error(msg('The account has an unknown unit.', 'В акаунті є невідомий юніт.'));
+    if (level !== null && typeof level !== 'number') throw new Error(msg('A level must be a number.', 'Рівень має бути числом.'));
+    if(catalog && !unitById(catalog,id)) throw new Error(msg(`The planner has no unit ${id}.`, `У планері немає юніта ${id}.`));
     const u = catalog && unitById(catalog, id);
     numberValue(level, { nullable: true, min: minLevel(u) });
   }
   for (const [id, promotion] of Object.entries(profile.promotions)) {
-    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || ['constructor', 'prototype'].includes(id) || typeof promotion !== 'string' || promotion.length > 100) throw new Error(msg('Invalid promotion.', 'Некоректний promotion.'));
-    if(catalog && (!supportsPromotion(unitById(catalog,id)) || !promotionById(unitById(catalog,id),promotion))) throw new Error(msg(`Promotion ${promotion} does not belong to unit ${id}.`, `Promotion ${promotion} не належить юніту ${id}.`));
+    if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id) || ['constructor', 'prototype'].includes(id) || typeof promotion !== 'string' || promotion.length > 100) throw new Error(msg('A promotion is damaged.', 'Підвищення пошкоджено.'));
+    if(catalog && (!supportsPromotion(unitById(catalog,id)) || !promotionById(unitById(catalog,id),promotion))) throw new Error(msg(`Promotion ${promotion} does not belong to unit ${id}.`, `Підвищення ${promotion} не належить юніту ${id}.`));
   }
   // Optional planning inputs; absent in saves made before v0.3.
   for (const key of ['gold', 'goldPerWave']) if (profile[key] !== undefined && profile[key] !== null) {
@@ -248,11 +248,13 @@ export function progressSince(snapshots, profile, now = new Date()) {
   return { since: base.createdAt, label: base.label, wave, units };
 }
 export function validateState(state, catalog, builtins = []) {
-  if (!state || state.schemaVersion !== SCHEMA_VERSION) throw new Error(msg(`Unsupported file version: ${state?.schemaVersion ?? '—'}. This app reads version ${SCHEMA_VERSION}.`, `Непідтримувана версія файлу: ${state?.schemaVersion ?? '—'}. Застосунок читає версію ${SCHEMA_VERSION}.`));
+  if (!Number.isInteger(state?.schemaVersion)) throw new Error(msg('This is not a GC Planner file.', 'Це не файл GC Planner.'));
+  if (state.schemaVersion > SCHEMA_VERSION) throw new Error(msg('This data is from a newer GC Planner. Reload the page.', 'Ці дані з новішої версії GC Planner. Перезавантажте сторінку.'));
+  if (state.schemaVersion !== SCHEMA_VERSION) throw new Error(msg('This data is from an older GC Planner and does not open here.', 'Ці дані зі старої версії GC Planner і тут не відкриваються.'));
   if (state.saveRevision !== undefined && (typeof state.saveRevision !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(state.saveRevision)))
-    throw new Error(msg('Invalid save revision.', 'Некоректна версія збереження.'));
+    throw new Error(msg('The file is damaged.', 'Файл пошкоджено.'));
   if (state.updatedAt !== null && (typeof state.updatedAt !== 'string' || !Number.isFinite(Date.parse(state.updatedAt))))
-    throw new Error(msg('Invalid save timestamp.', 'Некоректна дата збереження.'));
+    throw new Error(msg('The file has a wrong save date.', 'У файлі неправильна дата збереження.'));
   validateProfile(state.profile, catalog);
   if (!Array.isArray(state.customPresets) || state.customPresets.length > 100 ||
       !Array.isArray(state.snapshots) || state.snapshots.length > MAX_SNAPSHOTS)
@@ -260,15 +262,15 @@ export function validateState(state, catalog, builtins = []) {
   const ids = new Set(builtins.map(p => p.id));
   for (const p of state.customPresets) {
     validatePreset(p, catalog, { limits: false });
-    if (p.status !== 'custom' || ids.has(p.id)) throw new Error(msg('Custom preset ID conflict.', 'Конфлікт ID власного пресету.'));
+    if (p.status !== 'custom' || ids.has(p.id)) throw new Error(msg('The file has two identical builds.', 'У файлі два однакові білди.'));
     ids.add(p.id);
   }
-  if (state.activePreset !== null && state.activePreset !== '' && !ids.has(state.activePreset)) throw new Error(msg('Selected preset is missing.', 'Обраний пресет відсутній.'));
+  if (state.activePreset !== null && state.activePreset !== '' && !ids.has(state.activePreset)) throw new Error(msg('The selected build is missing from the file.', 'У файлі немає обраного білда.'));
   const snapshotIds = new Set();
   for (const s of state.snapshots) {
     if (!s || typeof s.id !== 'string' || s.id.length > 100 || snapshotIds.has(s.id) ||
         typeof s.createdAt !== 'string' || !Number.isFinite(Date.parse(s.createdAt)) ||
-        typeof s.label !== 'string' || s.label.length > 100) throw new Error(msg('Invalid snapshot.', 'Некоректний snapshot.'));
+        typeof s.label !== 'string' || s.label.length > 100) throw new Error(msg('A snapshot in the history is damaged.', 'Один зі знімків історії пошкоджено.'));
     snapshotIds.add(s.id);
     validateProfile(s.profile, catalog);
     validatePreset(s.preset, catalog, { limits: false });

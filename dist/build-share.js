@@ -62,9 +62,9 @@ export function importBuild(data, catalog, { id, today }) {
       mode, value: ['ratio', 'fixed'].includes(mode) ? raw.value : null, priority: entries.length + 1,
       notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 2000) : '' });
   }
-  if (unknown.length) throw new Error(msg(`This build uses units missing from your catalog: ${unknown.join(', ')}.`, `У білді є юніти, яких немає у вашому каталозі: ${unknown.join(', ')}.`));
+  if (unknown.length) throw new Error(msg(`This build has units the planner does not know: ${unknown.join(', ')}.`, `У білді є юніти, яких немає в планері: ${unknown.join(', ')}.`));
   const preset = { id, name: data.name.trim().slice(0, 100), version: '1.0.0', description: typeof data.description === 'string' ? data.description.slice(0, 2000) : '',
-    status: 'custom', updated: today, sourceIds: [], changelog: [msg(`${today}: imported build.`, `${today}: імпортований білд.`)],
+    status: 'custom', updated: today, sourceIds: [], changelog: [msg(`${today}: added from another player.`, `${today}: додано від іншого гравця.`)],
     variants: { general: ensureCoreEntries(entries, catalog).map((e, i) => ({ ...e, priority: i + 1 })) } };
   return validatePreset(preset, catalog);
 }
@@ -104,7 +104,7 @@ export function buildFromAccount(profile, catalog, { id, name, today }) {
     skipped.push(...list.slice(kept.length).map(u => u.name));
     entries.push(...kept.map(u => entry(u, u.kind === 'leader' ? role('leader', 'core-dps') : role('dps', 'core-dps'))));
   }
-  const preset = { id, name, version: '1.0.0', description: msg('Targets derived from the account: gold units keep their current share of the wave.', 'Цілі з акаунта: юніти за золото зберігають поточну частку від хвилі.'),
+  const preset = { id, name, version: '1.0.0', description: msg('Targets based on your current levels. They grow together with your wave.', 'Цілі з ваших поточних рівнів. Вони ростуть разом із хвилею.'),
     status: 'custom', updated: today, sourceIds: [], changelog: [msg(`${today}: created from the account.`, `${today}: створено з акаунта.`)],
     variants: { general: entries.map((e, i) => ({ ...e, priority: i + 1 })) } };
   return { preset: validatePreset(preset, catalog), skipped };
