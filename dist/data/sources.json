@@ -8,7 +8,7 @@
     "reviewed": "2026-10-27",
     "kind": "Wiki and community cross-check",
     "summary": "Eleven capped support heroes reach level 10,000 with Old Statue. Mirror and selected castle defenses cap at 99; Tree and Trophy cap at 21. Full references are in docs/LEVEL_CAPS.md.",
-    "limitations": "The cap is the final attainable maximum; Old Statue unlock state and early gold versus later crystal upgrade stages are not modeled. Offensive castle parts and Poison Castle Base do not receive a level-99 cap. Historical snapshots retain their own catalogs."
+    "limitations": "The cap is the final attainable maximum; Old Statue unlock state and early gold versus later crystal upgrade stages are not modeled. Offensive castle parts and Poison Castle Base do not receive a level-99 cap."
   },
   {
     "id": "tower-promotions-2026",

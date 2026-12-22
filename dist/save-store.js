@@ -31,8 +31,7 @@ async function withDatabaseLock(indexedDB, key, commit) {
   } finally { db.close(); }
 }
 
-// The exact persisted value is the baseline, including saves from older clients
-// without revision metadata. Web Locks serialize the compare-and-write across
+// The exact persisted value is the baseline, whatever wrote it. Web Locks serialize the compare-and-write across
 // tabs on HTTPS/localhost. A stale baseline is never accepted implicitly.
 export function createSaveStore({ storage, key = SAVE_KEY, locks = globalThis.navigator?.locks, indexedDB = globalThis.indexedDB } = {}) {
   let baseline = null;
@@ -49,12 +48,7 @@ export function createSaveStore({ storage, key = SAVE_KEY, locks = globalThis.na
         if (storage.getItem(key) !== expected) throw new SaveConflictError();
         // Fail closed if the recovery copy cannot be stored. Never replace the
         // only original during migration or explicit account restoration.
-        if (backupOriginal && expected !== null) {
-          storage.setItem(key + ':backup-before-change', expected);
-          let version;
-          try { version = JSON.parse(expected).schemaVersion; } catch { /* Damaged originals are still backed up. */ }
-          if (version === 1) storage.setItem(key + ':backup-v1', expected);
-        }
+        if (backupOriginal && expected !== null) storage.setItem(key + ':backup-before-change', expected);
         if (storage.getItem(key) !== expected) throw new SaveConflictError();
         storage.setItem(key, raw);
         baseline = raw;

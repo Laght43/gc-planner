@@ -1,7 +1,7 @@
 import { getLang } from './i18n.js';
 import { createOrbEditor } from './orbs-ui.js';
 import { orbById, orbLabel } from './orbs.js';
-import { RARITIES, LINE_LIMITS, MAX_IMPORTED_LINES, MAX_EQUIPMENT_LEVEL, EQUIPMENT_SOURCE, UNIQUE_PROPERTIES, equipmentStat, equipmentLabel, equipmentUnit,
+import { RARITIES, LINE_LIMITS, MAX_EQUIPMENT_LEVEL, EQUIPMENT_SOURCE, UNIQUE_PROPERTIES, equipmentStat, equipmentLabel, equipmentUnit,
   supportsEquipment, needsEquipmentUnlock, emptyEquipment, allowedStats, validateEquipment } from './equipment.js';
 import { RUNES, RUNE_DUNGEONS, MAX_RUNE_SOCKETS, runeById, runeLabel, dungeonLabel, runeUnitLabel, isIntegerRune, runeScope, runeFitsSlot, runeInactive,
   missingGrantRune, runeGrantFor, validRuneValue, deckRuneConflicts, RUNE_FREE_RARITIES } from './runes.js';
@@ -19,7 +19,7 @@ const STRINGS = {
     rules: 'Wiki limits: B — 1 line; A/S — 2; L — 3; E — 3 base lines + 1 epic. Up to one legendary line for L/E. Repeated normal bonuses are allowed.',
     uNote: 'U: 3 normal bonuses + 1 unique property, using the list supplied by the project owner. These U rules have not been independently verified against the wiki.',
     unique: 'Unique property', chooseUnique: 'Select unique property…', fixedEffect: 'Fixed effect — no numeric value', maximum: 'Maximum',
-    removeUnique: 'Remove unique property', legacy: 'Archived lines from the previous U format (not equipped bonuses)',
+    removeUnique: 'Remove unique property',
     uniqueOnlyU: 'Unique properties require U rarity. Remove the property before saving a lower rarity.',
     partial: 'You can save a partially recorded item and finish its bonus lines later.', lines: 'Bonus lines',
     normal: 'Normal', legendary: 'Legendary', epic: 'Epic', chain: 'Applies to units using chain attacks.',
@@ -50,7 +50,7 @@ const STRINGS = {
     rules: 'Ліміти вікі: B — 1 рядок; A/S — 2; L — 3; E — 3 базові рядки + 1 епічний. Для L/E до одного легендарного рядка. Звичайні бонуси можуть повторюватися.',
     uNote: 'U: 3 звичайні бонуси + 1 унікальна властивість за списком власника проєкту. Ці правила U ще не перевірені незалежно за вікі.',
     unique: 'Унікальна властивість', chooseUnique: 'Оберіть унікальну властивість…', fixedEffect: 'Фіксований ефект — без числового значення', maximum: 'Максимум',
-    removeUnique: 'Прибрати унікальну властивість', legacy: 'Архівні рядки попереднього формату U (не є активними бонусами)',
+    removeUnique: 'Прибрати унікальну властивість',
     uniqueOnlyU: 'Унікальні властивості доступні лише для U. Перед збереженням нижчої рідкості приберіть властивість.',
     partial: 'Можна зберегти частково записаний предмет і доповнити рядки пізніше.', lines: 'Рядки бонусів',
     normal: 'Звичайні', legendary: 'Легендарні', epic: 'Епічні', chain: 'Для юнітів із ланцюговими атаками.',
@@ -194,10 +194,9 @@ export function createEquipmentEditor({ getCatalog, getProfile, getDeckUnitIds =
           ${stat?.applicability ? `<small class="muted equipment-line-help">${s[stat.applicability === 'chain' ? 'chain' : 'multishot']}</small>` : ''}
         </div>`;
       }).join('')}</div>
-      <button type="button" class="button secondary" data-action="equipment-add-line" data-slot="${slot}" ${item.lines.length >= (limit ?? MAX_IMPORTED_LINES) ? 'disabled' : ''}>${s.addLine}</button></details>
+      <button type="button" class="button secondary" data-action="equipment-add-line" data-slot="${slot}" ${item.lines.length >= limit ? 'disabled' : ''}>${s.addLine}</button></details>
       ${uniquePanel(slot, item)}
       ${runePanel(slot, item)}
-      ${item.legacyLines?.length ? `<details><summary>${s.legacy}</summary>${item.legacyLines.map((line, i) => `<p>${esc(equipmentLabel(equipmentStat(line.statId)))}: ${line.value} ${equipmentUnit(equipmentStat(line.statId))} <button type="button" class="text-button" data-action="equipment-remove-legacy-line" data-slot="${slot}" data-index="${i}">${s.removeLine}</button></p>`).join('')}</details>` : ''}
     </section>`;
   }
   function render() {
@@ -228,7 +227,6 @@ export function createEquipmentEditor({ getCatalog, getProfile, getDeckUnitIds =
     if (name === 'equipment-record-runes' && draft[slot] && !Array.isArray(draft[slot].runes)) draft[slot].runes = [];
     if (name === 'equipment-add-rune' && Array.isArray(draft[slot]?.runes) && draft[slot].runes.length < MAX_RUNE_SOCKETS) draft[slot].runes.push({ runeId: '', value: null });
     if (name === 'equipment-remove-rune' && Array.isArray(draft[slot]?.runes)) draft[slot].runes.splice(Number(button.dataset.index), 1);
-    if (name === 'equipment-remove-legacy-line' && draft[slot]?.legacyLines) draft[slot].legacyLines.splice(Number(button.dataset.index), 1);
     return true;
   }
   function change(event) {

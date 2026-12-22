@@ -1,7 +1,7 @@
 import { createId } from './ids.js';
 import { clone, initialState, demoProfile, newProfile, validateState, validatePreset, validateProfile, numberValue,
   analyze as coreAnalyze, sortUpgrades, compareSnapshots, entriesFor, CORE_UNIT_IDS, ensureCoreEntries, ownedUnitIds,
-  ratioTarget, ratioForLevel, recordAutoSnapshot, thinSnapshots, progressSince } from './core.js';
+  ratioTarget, ratioForLevel, recordAutoSnapshot, makeSnapshotRoom, snapshotProfile, progressSince, MAX_SNAPSHOTS } from './core.js';
 import { createAccountPage, isTrackable } from './account-ui.js';
 import { createPicker } from './picker-ui.js';
 import { createOnboarding } from './onboarding-ui.js';
@@ -90,7 +90,8 @@ const saveStore = createSaveStore({
 let backupPending = false, saveConflict = false, saveInProgress = false;
 // Inline account edits are written in the background: `quietSave` is the running chain, `quietAgain` asks it for one more pass.
 let quietSave = null, quietAgain = false, quietAfterSave = false, dialogTitle = '', pendingBuild = null;
-let builtins, units, sources, state, catalog, defaultCatalog, demo = false, page = 'dashboard', view = 'cards', filter = 'all', sort = 'relative';
+let builtins, units, sources, state, catalog, demo = false, page = 'dashboard', view = 'cards', filter = 'all', sort = 'relative';
+let loadNotices = [];
 let storageError = '', corrupt = null, draft = null, draftKey = 'general', editorCategory = 'all', dragIndex = null, compareA = '', compareB = '', toastTimer;
 const equipmentEditor = createEquipmentEditor({
   getCatalog: () => catalog,
@@ -149,9 +150,7 @@ function switchLanguage(nextLang) {
   if (equipmentEditor.isOpen()) equipmentEditor.capture();
   setLang(nextLang);
   try { localStorage.setItem(LANG_STORAGE_KEY, nextLang); } catch {}
-  localizeCatalogData(defaultCatalog, nextLang);
   localizeCatalogData(catalog, nextLang);
-  if (state?.catalog) localizeCatalogData(state.catalog, nextLang);
   if (state?.profile && [STRINGS.en.defaultProfileName, STRINGS.uk.defaultProfileName].includes(state.profile.name)) {
     state.profile.name = ui(nextLang).defaultProfileName;
   }
@@ -175,15 +174,15 @@ async function persist(candidate = state, { allowRecovery = false, quiet = false
   try {
     if (!quiet && quietSave) await quietSave;
     if (corrupt !== null && !allowRecovery) { storageError = s.toastCorruptBlock; return false; }
-    validateState(candidate, builtins);
+    validateState(candidate, catalog, builtins);
     validated = true;
     const written = await saveStore.write(candidate, { backupOriginal: backupPending });
     if (quiet) { state.updatedAt = written.updatedAt; state.saveRevision = written.saveRevision; }
-    else { state = written; catalog = state.catalog; units = catalog.units; }
+    else state = written;
     storageError = ''; saveConflict = false; backupPending = false;
     return true;
   } catch (err) {
-    if(validated && !quiet){state=candidate;catalog=state.catalog;units=catalog.units;}
+    if(validated && !quiet)state=candidate;
     if (err instanceof SaveConflictError) saveConflict = true;
     storageError = saveConflict ? s.saveConflictBody : s.toastSaveFailed(err.message);
     toast(storageError); return false;
@@ -228,12 +227,17 @@ function shell() {
       </header>
       <main id="main" tabindex="-1">
         ${storageError ? `<div class="notice danger">${icon('info')}<span>${escape(storageError)} <a href="#data">${s.goToData}</a>${saveConflict ? `<div><button class="button secondary" data-action="export">${s.btnExportLocal}</button><button class="button secondary" data-action="load-latest">${s.btnLoadLatest}</button></div>` : ''}</span></div>` : ''}
+        ${loadNotices.length ? `<div class="notice amber-note">${icon('info')}<span><strong>${s.skippedTitle}</strong><br>${loadNotices.map(n => escape(loadNoticeText(n))).join('<br>')}<br>${s.skippedHint}</span><button class="icon-button" data-action="dismiss-notices" aria-label="${escape(s.closeModalAria)}">${icon('close')}</button></div>` : ''}
         ${demo ? `<div class="demo-banner"><span>${icon('info')} ${s.demoBannerText}</span><button data-action="start">${s.demoBannerAction} ${icon('arrow')}</button></div>` : ''}
         <div id="page-content"></div>
       </main>
       <footer class="main-footer"><span>GC Planner <span>·</span> ${s.footerTagline}</span><a href="#sources">${s.footerSourcesLink} ${icon('arrow')}</a></footer>
     </div>`;
 }
+const loadNoticeText = n => {
+  const s = ui(), name = id => unitById(catalog, id)?.name ?? id;
+  return n.type === 'unit' ? s.skippedUnit(n.id) : n.type === 'promotion' ? s.skippedPromotion(n.id, name(n.unitId)) : s.skippedGear(name(n.id));
+};
 const profileChipHtml = () => `<span>${escape(profile().name.slice(0, 1) || 'G')}</span><b>${escape(profile().name)}</b>`;
 function saveStatusHtml() {
   const s = ui(), text = demo ? s.statusDemo : storageError ? s.statusUnsaved : s.statusSaved;
@@ -291,7 +295,6 @@ function dashboard() {
       <div class="stat-card"><div class="stat-label">${icon('bow')} TOWN ARCHERS</div><div class="stat-value">${fmt(p.levels['town-archers'])}</div><div class="stat-foot"><span>${escape(coreStatFoot(taRow, s.coreTownArchers))}</span><button class="text-button" data-action="level" data-id="town-archers" aria-label="${escape(s.statTaEditAria)}">${icon('edit')}</button></div></div>
       <div class="stat-card readiness-stat"><div><div class="stat-label">${s.statReadinessLabel}</div><div class="stat-value">${readiness}<small>${a.readiness === null ? '' : '%'}</small></div><div class="stat-foot">${s.statReadinessGoals(a.known, a.total)} · ${list.length ? `<label class="sr-only" for="preset-select">${s.selectPresetAria}</label><select id="preset-select" class="inline-select">${list.map(x => `<option value="${escape(x.id)}" ${x.id === preset.id ? 'selected' : ''}>${escape(x.name)}</option>`).join('')}</select>` : `<button class="text-button" data-action="new-preset">${s.btnCreatePresetInline}</button>`}</div></div><div class="ring" style="--progress:${a.readiness ?? 0}"><span>${icon('shield')}</span></div></div>
     </section>
-    ${state.migrationNotes?.length ? `<div class="notice amber-note"><span>${s.migrationBanner(state.migrationNotes.length)}</span></div>` : ''}
 
     ${a.rows.some(r=>r.promotionMismatch || r.targetAboveCap) ? `<div class="notice amber-note">${s.mismatchWarning}</div>` : ''}
     ${preset.status === 'archived' ? `<div class="notice amber-note">${s.archivedWarning}</div>` : ''}
@@ -431,7 +434,7 @@ function historyPage() {
   if (!snaps.some(x=>x.id===compareB)) compareB=snaps.at(-1).id;
   const a=snaps.find(x=>x.id===compareA), b=snaps.find(x=>x.id===compareB);
   const c=compareSnapshots(a,b);
-  const nameOf=id=>unitById(b.catalog??catalog,id)?.name ?? unitById(a.catalog??catalog,id)?.name ?? id;
+  const nameOf=id=>unitById(catalog,id)?.name ?? id;
   return heading(s.historyEyebrow, s.historyTitle, s.historySub(snaps.length),
     `<button class="button primary" data-action="snapshot">${icon('plus')} ${s.btnSaveSnapshot}</button>`) +
     `<section class="panel chart-panel"><div class="section-heading"><h2>${s.chartHeading}</h2><span class="mini-tag">${s.chartTag}</span></div>${waveChart(snaps)}</section>
@@ -463,7 +466,6 @@ function dataPage() {
     <section class="panel"><span class="accent-icon">${icon('upload')}</span><h2>${s.restoreHeading}</h2><p>${s.restoreBody}</p><label class="button secondary file-button">${icon('upload')} ${s.btnChooseJson}<input type="file" id="import-file" accept=".json,application/json"></label><small class="block muted">${s.restoreHint}</small></section></div>
     ${corrupt !== null ? `<section class="panel"><h2>${s.corruptHeading}</h2><p>${s.corruptBody}</p><button class="button secondary" data-action="export-corrupt">${s.btnDownloadOriginal}</button><button class="button secondary" data-action="clear-corrupt">${s.btnStartFreshSave}</button></section>` : ''}
     <section class="panel"><h2>${s.previousBackupHeading}</h2><p>${s.previousBackupBody}</p><button class="button secondary" data-action="export-previous">${s.btnDownloadPrevious}</button></section>
-    ${state.migrationNotes?.length ? `<section class="panel"><h2>${s.migrationReportHeading}</h2><ul>${state.migrationNotes.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><button class="button secondary" data-action="export-legacy">${s.btnDownloadV1}</button></section>` : ''}
     <section class="panel"><h2>${s.catalogConfigHeading}</h2><p>${s.catalogConfigBody}</p><button class="button secondary" data-action="demo">${icon('target')} ${demo ? s.btnExitDemo : s.btnViewDemo}</button></section>`;
 }
 function showDialog(title, body, wide = false) {
@@ -498,10 +500,10 @@ async function finishOnboarding() {
   p.name = wizard.name; p.wave = wizard.wave;
   for (const id of wizard.units) if (!Object.hasOwn(p.levels, id)) p.levels[id] = null;
   for (const [id, level] of Object.entries(wizard.levels)) if (level !== null || wizard.units.includes(id)) p.levels[id] = level;
-  validateProfile(p, candidate.catalog);
+  validateProfile(p, catalog);
   let preset = null;
-  if (wizard.goal === 'account') preset = buildFromAccount(p, candidate.catalog, { id: `custom-${createId()}`, name: s.accountBuildName, today: today() }).preset;
-  if (wizard.goal === 'import') preset = importBuild(wizard.imported, candidate.catalog, { id: `custom-${createId()}`, today: today() });
+  if (wizard.goal === 'account') preset = buildFromAccount(p, catalog, { id: `custom-${createId()}`, name: s.accountBuildName, today: today() }).preset;
+  if (wizard.goal === 'import') preset = importBuild(wizard.imported, catalog, { id: `custom-${createId()}`, today: today() });
   if (preset) {
     if (candidate.customPresets.length >= 100) throw new Error(s.errMaxPresets);
     candidate.customPresets.push(preset); candidate.activePreset = preset.id;
@@ -642,14 +644,13 @@ async function action(name, button) {
   if(name==='load-latest') {
     if(!confirm(s.confirmLoadLatest)) return;
     const raw=saveStore.current();
-    const loaded=raw===null ? initialState(clone(defaultCatalog)) : prepareState(parseBackup(raw),defaultCatalog,builtins);
-    backupPending=raw!==null && JSON.stringify(JSON.parse(raw))!==JSON.stringify(loaded);
-    localizeCatalogData(loaded.catalog,getLang());
-    state=loaded;catalog=state.catalog;units=catalog.units;saveStore.accept(raw);
+    if(raw===null){state=initialState();backupPending=false;loadNotices=[];}
+    else adoptSave(raw);
+    saveStore.accept(raw);
     corrupt=null;storageError='';saveConflict=false;demo=raw===null;draft=null;equipmentEditor.discard();
     $('#modal').close();render();return;
   }
-  if(name==='export-legacy'){const raw=localStorage.getItem(KEY+':backup-v1');if(raw)download(raw,'gc-planner-original-v1.json');else toast(s.toastNoV1Backup);return;}
+  if(name==='dismiss-notices'){loadNotices=[];render();return;}
   if(name==='close-modal') {if(confirmCloseEquipment())closeDialog();return;}
   if(name==='start') return startDialog();
   if(name==='wizard-back') {onboarding.back();showWizard();return;}
@@ -772,8 +773,7 @@ async function action(name, button) {
   if(name==='snapshot'){
     if(demo){toast(s.toastDemoSnapshot);return startDialog();}
     if(state.profile.wave===null) {toast(s.toastEnterWaveFirst);return go('account');}
-    if(state.snapshots.length>=1000)state.snapshots=thinSnapshots(state.snapshots);
-    if(state.snapshots.length>=1000)throw new Error(s.errMaxSnapshots);
+    if(!makeSnapshotRoom(state.snapshots))throw new Error(s.errMaxSnapshots(MAX_SNAPSHOTS));
     showDialog(s.snapshotDialogTitle,`<form id="snapshot-form"><label>${s.fieldSnapshotLabel}<input name="label" value="${escape(s.defaultSnapshotLabel(fmt(state.profile.wave)))}" maxlength="100" required></label><p class="muted">${s.snapshotDialogHint}</p><div class="dialog-actions"><button class="button primary">${icon('save')} ${s.btnSave}</button></div></form>`);return;
   }
   if(name==='delete-snapshot'){if(!confirm(s.confirmDeleteSnapshot))return;state.snapshots=state.snapshots.filter(sn=>sn.id!==id);await persist();render();return;}
@@ -831,7 +831,8 @@ document.addEventListener('submit',async event=>{
     if(f.id==='level-form'){const u=unitById(catalog,f.dataset.id);if(supportsLevel(u)){const p=clone(state.profile);p.levels[f.dataset.id]=numberValue(data.get('level'),{nullable:true,min:minLevel(u),max:levelLimit(u)});if(supportsPromotion(u) && data.get('promotion')!==null){const promotion=data.get('promotion');if(promotion)p.promotions[f.dataset.id]=promotion;else delete p.promotions[f.dataset.id];}validateProfile(p,catalog);state.profile=p;touchHistory();}}
     else if(f.id==='snapshot-form'){
       const label=data.get('label').trim();if(!label)throw new Error(s.errEnterSnapshotLabel);
-      state.snapshots.push({id:createId(),label,createdAt:new Date().toISOString(),profile:clone(state.profile),preset:clone(active()),catalog:clone(catalog)});
+      const room=makeSnapshotRoom(state.snapshots);if(!room)throw new Error(s.errMaxSnapshots(MAX_SNAPSHOTS));
+      state.snapshots=[...room,{id:createId(),label,createdAt:new Date().toISOString(),profile:snapshotProfile(state.profile),preset:clone(active())}];
     } else return;
     const saved=await persist();$('#modal').close();render();toast(saved?s.toastSavedBrowser:s.toastSavedMemory);
   } catch(err){const error=f.querySelector('.form-error');if(error)error.textContent=err.message;else toast(err.message);}
@@ -860,9 +861,9 @@ document.addEventListener('change',async event=>{
     if(el.dataset.field==='mode'||el.dataset.field==='unitId'){captureDraft();render();}
     if(el.id==='import-file'){
       const file=el.files[0];if(!file)return;checkBackupSize(file.size);
-      const imported=prepareState(parseBackup(await file.text()),defaultCatalog,builtins);
-      showDialog(s.restoreDialogTitle,`<p>${s.restoreDialogMeta(escape(imported.profile.name), fmt(imported.profile.wave), imported.snapshots.length, imported.customPresets.length)}</p><p class="muted">${s.restoreDialogHint}</p><div class="dialog-actions"><button class="button secondary" data-action="export">${s.btnSaveCurrentCopy}</button><button class="button primary" id="confirm-import">${s.btnRestore}</button></div>`);
-      $('#confirm-import').onclick=async()=>{if(saveInProgress)return;backupPending=true;state=clone(imported);localizeCatalogData(state.catalog,getLang());catalog=state.catalog;units=catalog.units;equipmentEditor.discard();demo=false;draft=null;const saved=await persist(state,{allowRecovery:true});if(saved)corrupt=null;$('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);};
+      const {state:imported,notices}=prepareState(parseBackup(await file.text()),catalog,builtins);
+      showDialog(s.restoreDialogTitle,`<p>${s.restoreDialogMeta(escape(imported.profile.name), fmt(imported.profile.wave), imported.snapshots.length, imported.customPresets.length)}</p>${notices.length?`<div class="notice amber-note"><span><strong>${s.skippedTitle}</strong><br>${notices.map(n=>escape(loadNoticeText(n))).join('<br>')}</span></div>`:''}<p class="muted">${s.restoreDialogHint}</p><div class="dialog-actions"><button class="button secondary" data-action="export">${s.btnSaveCurrentCopy}</button><button class="button primary" id="confirm-import">${s.btnRestore}</button></div>`);
+      $('#confirm-import').onclick=async()=>{if(saveInProgress)return;backupPending=true;state=clone(imported);loadNotices=[];equipmentEditor.discard();demo=false;draft=null;const saved=await persist(state,{allowRecovery:true});if(saved)corrupt=null;$('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);};
       el.value='';
     }
   }catch(err){toast(err.message);if(el.id==='import-file')el.value='';}
@@ -903,13 +904,17 @@ window.addEventListener('storage',e=>{
   try {
     const raw=saveStore.current();
     if(raw===null){saveConflict=true;storageError=s.saveConflictBody;render();return;}
-    const loaded=prepareState(parseBackup(raw),defaultCatalog,builtins);
-    backupPending=JSON.stringify(JSON.parse(raw))!==JSON.stringify(loaded);
-    localizeCatalogData(loaded.catalog,getLang());state=loaded;saveStore.accept(raw);
-    catalog=state.catalog;units=catalog.units;demo=false;
+    adoptSave(raw);saveStore.accept(raw);demo=false;
     equipmentEditor.discard();render();toast(s.toastTabSynced);
   } catch {saveConflict=true;storageError=s.saveConflictBody;render();toast(s.toastTabIncompatible);}
 });
+// Replaces the in-memory state with a stored save, or throws and changes nothing.
+// A save that had to be adjusted is backed up before the next write.
+function adoptSave(raw){
+  const input=parseBackup(raw),prepared=prepareState(input,catalog,builtins);
+  state=prepared.state;loadNotices=prepared.notices;
+  backupPending=JSON.stringify(input)!==JSON.stringify(state);
+}
 async function init(){
   try {
     const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
@@ -922,25 +927,16 @@ async function init(){
   const get=async name=>{const r=await fetch(`./data/${name}.json`);if(!r.ok)throw new Error(ui().errFetchFailed(name));return r.json();};
   const [p,c,s]=await Promise.all([get('presets'),get('catalog'),get('sources')]);
   builtins=p.presets;
-  defaultCatalog=localizeCatalogData(validateCatalog(c), getLang());
-  catalog=clone(defaultCatalog);
+  catalog=localizeCatalogData(validateCatalog(c), getLang());
   units=catalog.units;
   sources=s;
   builtins.forEach(p=>validatePreset(p,catalog));
-  state=initialState(catalog);
+  state=initialState();
   try {
     const raw=saveStore.current();saveStore.accept(raw);
     if(raw!==null) {
-      let loaded;
-      try {
-        const input=parseBackup(raw);
-        loaded=prepareState(input,defaultCatalog,builtins);
-        backupPending=JSON.stringify(input)!==JSON.stringify(loaded);
-      } catch {corrupt=raw;storageError=ui().toastCorruptLoaded;}
-      if(loaded) {
-        localizeCatalogData(loaded.catalog,getLang());state=loaded;catalog=state.catalog;units=catalog.units;
-        if(backupPending)await persist();
-      }
+      try {adoptSave(raw);} catch(err) {corrupt=raw;storageError=ui().toastCorruptLoaded(err.message);}
+      if(corrupt===null&&backupPending)await persist();
     } else demo=true;
   } catch {storageError=ui().toastStorageBlocked;}
   const hash=location.hash.slice(1);if(ROUTES.includes(hash))page=hash;else if(legacyRoute(hash)){page=legacyRoute(hash);location.hash=page;}

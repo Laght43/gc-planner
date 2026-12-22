@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { analyze, evaluate, sortUpgrades, numberValue, validateState, validatePreset, initialState, newProfile, demoProfile, migrateGlobalDh, compareSnapshots, clone } from '../dist/core.js';
+import { analyze, evaluate, sortUpgrades, numberValue, validateState, validatePreset, initialState, newProfile, demoProfile, compareSnapshots, clone } from '../dist/core.js';
 const { presets } = JSON.parse(await readFile(new URL('../dist/data/presets.json', import.meta.url), 'utf8'));
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
 const e = (id, value = .05, mode = 'ratio', priority = 1) => ({ unitId:id, name:id, roleId:'dps', promotionId:null, mode, value, priority, notes:'' });
@@ -60,29 +60,6 @@ test('new profiles omit global DH; default analysis ignores legacy DH settings a
   account.dh = 5;
   assert.equal(analyze(pr, account).rows[0].target, 5);
 });
-test('old backups and snapshots lose global DH on restore/export without changing Devil Horn or presets', () => {
-  const state = initialState(clone(catalog));
-  state.profile.dh = 5;
-  state.profile.levels['devil-horn'] = 3;
-  state.catalog.dhModes = [{ id: '0', name: 'No DH', enabled: true }];
-  const legacyPreset = clone(samplePreset);
-  legacyPreset.variants['0'] = clone(legacyPreset.variants.general);
-  state.customPresets = [clone(legacyPreset)];
-  state.snapshots = [{ id: 'old-snapshot', label: 'Old snapshot', createdAt: '2026-10-21T12:00:00Z',
-    profile: clone(state.profile), catalog: clone(state.catalog), preset: clone(legacyPreset) }];
-  state.snapshots[0].profile.dh = 0;
-  const restored = validateState(JSON.parse(JSON.stringify(state)));
-  const exported = JSON.parse(JSON.stringify(restored));
-  for (const record of [exported, ...exported.snapshots]) {
-    assert.equal(Object.hasOwn(record.profile, 'dh'), false);
-    assert.equal(Object.hasOwn(record.catalog, 'dhModes'), false);
-    assert.equal(record.profile.levels['devil-horn'], 3);
-  }
-  assert.deepEqual(exported.customPresets, state.customPresets);
-  assert.deepEqual(exported.snapshots[0].preset, legacyPreset);
-  assert.equal(migrateGlobalDh(restored), false);
-  validateState(exported);
-});
 test('number parser rejects invalid, fractional levels, infinity and negatives', () => {
   for(const v of [-1,NaN,Infinity,1.5,'no','1e999',{},true])assert.throws(()=>numberValue(v));
   assert.throws(()=>numberValue(0,{min:1}));
@@ -96,17 +73,17 @@ test('preset validator rejects duplicate IDs and invalid target modes', () => {
   assert.throws(()=>validatePreset(preset([e('constructor')])));
 });
 test('backup round trip and invalid snapshots; cloned presets cannot overwrite builtins', () => {
-  const s=initialState(clone(catalog));assert.deepEqual(validateState(JSON.parse(JSON.stringify(s)),presets),s);
-  s.schemaVersion=999;assert.throws(()=>validateState(s,presets));s.schemaVersion=2;
+  const s=initialState();assert.deepEqual(validateState(JSON.parse(JSON.stringify(s)),catalog,presets),s);
+  s.schemaVersion=999;assert.throws(()=>validateState(s,catalog,presets));s.schemaVersion=3;
   const builtin={...clone(samplePreset),id:'builtin-1',status:'community'};
-  s.customPresets=[{...clone(builtin),status:'custom'}];assert.throws(()=>validateState(s,[builtin]));
-  s.customPresets=[];s.snapshots=[{}];assert.throws(()=>validateState(s,presets));
+  s.customPresets=[{...clone(builtin),status:'custom'}];assert.throws(()=>validateState(s,catalog,[builtin]));
+  s.customPresets=[];s.snapshots=[{}];assert.throws(()=>validateState(s,catalog,presets));
 });
 test('backup rejects numeric strings, absent wave, and malformed save timestamps', () => {
-  const s=initialState(clone(catalog));s.profile.wave='120000';assert.throws(()=>validateState(s,presets));
-  delete s.profile.wave;assert.throws(()=>validateState(s,presets));
-  s.profile.wave=120000;s.profile.levels.thor='6200';assert.throws(()=>validateState(s,presets));
-  s.profile.levels.thor=6200;s.updatedAt='invalid';assert.throws(()=>validateState(s,presets));
+  const s=initialState();s.profile.wave='120000';assert.throws(()=>validateState(s,catalog,presets));
+  delete s.profile.wave;assert.throws(()=>validateState(s,catalog,presets));
+  s.profile.wave=120000;s.profile.levels.thor='6200';assert.throws(()=>validateState(s,catalog,presets));
+  s.profile.levels.thor=6200;s.updatedAt='invalid';assert.throws(()=>validateState(s,catalog,presets));
 });
 test('snapshots retain original preset and compare real elapsed time and missing data', () => {
   const original=clone(samplePreset);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initialState, newProfile, validateProfile, validateState, clone } from '../dist/core.js';
 import { createEquipmentEditor } from '../dist/equipment-ui.js';
-import { EQUIPMENT_STATS, EQUIPMENT_SOURCE, UNIQUE_PROPERTIES, U_PROPERTY_SOURCE, LINE_LIMITS, validateEquipment, allowedStats, supportsEquipment, migrateEquipmentState } from '../dist/equipment.js';
+import { EQUIPMENT_STATS, EQUIPMENT_SOURCE, UNIQUE_PROPERTIES, U_PROPERTY_SOURCE, LINE_LIMITS, validateEquipment, allowedStats, supportsEquipment } from '../dist/equipment.js';
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
 const line = (statId = 'damage-percent', value = 20) => ({ statId, value });
 const item = (rarity = 'B', lines = [line()], type = 'sword') => ({ rarity, type, lines });
@@ -116,27 +116,14 @@ test('unique numeric rolls, fixed effects and flat counts cannot be confused', (
   assert.throws(() => check('u-unknown', 1));
   assert.throws(() => check('boss-damage', 50));
 });
-test('previous unverified U lines survive migration in both current profile and snapshots', () => {
-  const oldU = item('U', [line(), line('boss-damage', 50), line('skill-damage', 1)]);
-  const profile = { equipment: { archer: gear(oldU) } };
-  const state = {profile:clone(profile), snapshots:[{profile:clone(profile)}]};
-  migrateEquipmentState(state);
-  validateEquipment(state.profile.equipment, catalog);
-  assert.deepEqual(state.profile.equipment.archer.weapon.lines, [line()]);
-  assert.deepEqual(state.profile.equipment.archer.weapon.legacyLines, oldU.lines.slice(1));
-  assert.deepEqual(state.snapshots[0].profile.equipment, state.profile.equipment);
-  const saved = JSON.stringify(state);migrateEquipmentState(state);assert.equal(JSON.stringify(state), saved);
-  const modern = {profile:{equipment:{archer:gear({...oldU,unique:null})}}};
-  migrateEquipmentState(modern);assert.throws(() => validateEquipment(modern.profile.equipment,catalog));
-});
-test('old v2 profiles remain valid; equipment survives full backup and historical snapshots', () => {
+test('profiles without equipment are valid; equipment survives a full backup', () => {
   const old = newProfile(); delete old.equipment; validateProfile(old, catalog);
-  const state = initialState(clone(catalog));
+  const state = initialState();
   state.profile.equipment.archer = gear({...item('S', [line(), line('cooldown-percent', 5.5)]), level:100}, {...item('S', [], 'jewelry'), level:0});
   state.profile.equipment.thor = gear({...item('U', [line(),line(),line()]), unique:line('u-thor-targets-air', true)});
-  state.snapshots.push({id:'gear-snapshot', label:'Equipment', createdAt:'2026-10-21T12:00:00Z', profile:clone(state.profile), catalog:clone(catalog),
+  state.snapshots.push({id:'gear-snapshot', label:'Equipment', createdAt:'2026-10-21T12:00:00Z', profile:clone(state.profile),
     preset:{id:'gear-build',name:'Gear',version:'1',status:'custom',updated:'2026-10-21',sourceIds:[],description:'',changelog:[],variants:{general:[]}}});
-  const restored = validateState(JSON.parse(JSON.stringify(state)));
+  const restored = validateState(JSON.parse(JSON.stringify(state)),catalog);
   assert.deepEqual(restored.profile.equipment, state.profile.equipment);
   assert.equal(restored.profile.equipment.archer.weapon.level,100);
   assert.equal(restored.profile.equipment.archer.accessory.level,0);
@@ -150,10 +137,10 @@ test('old v2 profiles remain valid; equipment survives full backup and historica
 
 
 test('items without types validate and round-trip alongside legacy typed items',()=>{
-  const state=initialState(clone(catalog));
+  const state=initialState();
   state.profile.equipment.archer=gear({rarity:'S',level:50,lines:[line()]},{rarity:'B',level:0,lines:[]});
   validateProfile(state.profile,catalog);
-  const restored=validateState(JSON.parse(JSON.stringify(state)));
+  const restored=validateState(JSON.parse(JSON.stringify(state)),catalog);
   assert.deepEqual(restored.profile.equipment,state.profile.equipment);
   assert.equal(Object.hasOwn(restored.profile.equipment.archer.weapon,'type'),false);
   validate(gear({...item(),type:null}));

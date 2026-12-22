@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { newProfile, validateProfile } from '../dist/core.js';
-import { validateEquipment, migrateEquipmentState } from '../dist/equipment.js';
+import { validateEquipment } from '../dist/equipment.js';
 import { createEquipmentEditor } from '../dist/equipment-ui.js';
 import { RUNES, RUNE_SOURCE, KNOWN_UNIT_WEAPONS, runeById, deckRuneConflicts, missingGrantRune, runeInactive } from '../dist/runes.js';
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
@@ -76,8 +76,7 @@ test('old saves without runes stay valid and unchanged', () => {
   const p = newProfile();
   p.equipment.archer = { unlocked: false, weapon: { rarity: 'L', level: 3, lines: [] }, accessory: null };
   validateProfile(p, catalog);
-  const state = migrateEquipmentState({ profile: structuredClone(p), snapshots: [] });
-  assert.equal(Object.hasOwn(state.profile.equipment.archer.weapon, 'runes'), false);
+  assert.equal(Object.hasOwn(p.equipment.archer.weapon, 'runes'), false);
 });
 
 test('editor records runes, blocks deck duplicates in the active build and missing tower runes', () => {

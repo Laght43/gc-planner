@@ -44,17 +44,16 @@ export function validateCatalog(c) {
       ids.add(p.id);
     }
   }
-  // Older catalog exports still contain this retired account-wide setting.
-  delete c.dhModes;
   return c;
 }
-export function validateEntryReference(entry, catalog) {
+/** `limits: false` accepts targets above the cap: a lowered cap must not make a stored build unreadable. */
+export function validateEntryReference(entry, catalog, { limits = true } = {}) {
   const u = unitById(catalog, entry.unitId);
   assert(u, msg(`Unit ${entry.name || entry.unitId} is missing from the catalog.`, `Юніт ${entry.name || entry.unitId} відсутній у каталозі.`));
   assert(catalog.roles.some(r => r.id === entry.roleId), msg(`${u.name}: role is missing from the catalog.`, `${u.name}: роль відсутня в каталозі.`));
   assert(catalog.targetModes.some(m => m.id === entry.mode), msg(`${u.name}: target mode is missing from the catalog.`, `${u.name}: тип цілі відсутній у каталозі.`));
   assert(entry.promotionId === null || supportsPromotion(u) && !!promotionById(u, entry.promotionId), msg(`${u.name}: promotion does not belong to this base unit.`, `${u.name}: promotion не належить цьому базовому юніту.`));
-  if (entry.mode === 'fixed') {
+  if (limits && entry.mode === 'fixed') {
     const min = minLevel(u);
     if (min > 1) assert(entry.value >= min, msg(`${u.name}: minimum level is +${min}.`, `${u.name}: мінімальний рівень +${min}.`));
     if (u.maxLevel !== null) assert(entry.value <= u.maxLevel, msg(`${u.name}: target exceeds cap of ${u.maxLevel}.`, `${u.name}: ціль перевищує задану межу ${u.maxLevel}.`));
@@ -69,69 +68,3 @@ export function validateDeck(entries, catalog) {
 }
 export function minLevel(unit) { return unit?.id === 'devil-horn' ? 1 : 0; }
 export function levelLimit(unit) { return unit?.maxLevel ?? 1_000_000_000; }
-
-// v1 stored final promotions as independent units. Keep player values, merge identity.
-export const LEGACY_ALIASES = {
-  'dark-lightning-archer':['archer','dark-lightning-archer'], 'dark-bowmaster':['archer','dark-bow-master'],
-  'dark-hunter':['hunter','dark-hunter'], sniper:['hunter','sniper'], 'dark-elf':['elf','dark-elf'],
-  'stone-giant':['giant','stone-giant'], 'pure-wizard':['white-mage','pure-wizard'], 'dark-assassin':['assassin','dark-assassin'],
-  'death-worm':['worm',null], 'ice-sorcerer':['ice-sorceress',null]
-};
-export function migrateV1(input, defaultCatalog) {
-  const state = structuredClone(input), catalog = structuredClone(defaultCatalog), notes = [];
-  assert(state.schemaVersion === 1, msg('Expected v1 backup.', 'Очікується резервна копія v1.'));
-  const remember = note => { if (!notes.includes(note)) notes.push(note); };
-  function ensureUnit(id, name = id, promotion = '') {
-    const [baseId, aliasPromotion] = (Object.hasOwn(LEGACY_ALIASES, id) ? LEGACY_ALIASES[id] : null) ?? [id,null];
-    let u = unitById(catalog, baseId);
-    if (!u) {
-      u = {id:baseId,name,kind:promotion ? 'hero' : 'unclassified',enabled:true,maxLevel:null,currencyId:null,promotions:[],icon:'target',color:'teal',notes:msg('Migrated from legacy save; check category.', 'Перенесено зі старого збереження; перевірте категорію.')};
-      catalog.units.push(u); remember(msg(`Added from save: ${name}. Check category in the admin panel.`, `Додано зі збереження: ${name}. Перевірте категорію в адмінпанелі.`));
-    }
-    let promotionId = aliasPromotion;
-    if (!promotionId && promotion && canHavePromotions(u)) {
-      let p = u.promotions.find(p => p.id === promotion || p.name.toLowerCase() === promotion.toLowerCase());
-      if (!p) { p={id:`legacy-${u.promotions.length+1}`,name:promotion,enabled:true};u.promotions.push(p);remember(msg(`${u.name}: preserved custom promotion "${promotion}". Verify name.`, `${u.name}: збережено власний promotion «${promotion}». Перевірте назву.`)); }
-      promotionId=p.id;
-    } else if (promotion && !canHavePromotions(u)) remember(msg(`${u.name}: legacy promotion field "${promotion}" removed. Original kept in v1 backup.`, `${u.name}: старе поле promotion «${promotion}» прибрано. Оригінал міститься у копії v1.`));
-    return [u,promotionId];
-  }
-  function preset(p) {
-    for (const [key, rows] of Object.entries(p.variants)) {
-      const result=[];
-      for (const row of rows) {
-        const [u,promotionId]=ensureUnit(row.unitId,row.name,row.promotion ?? '');
-        let role=catalog.roles.find(r => r.name === row.role);
-        if(!role){role={id:`legacy-role-${catalog.roles.length+1}`,name:row.role,enabled:true};catalog.roles.push(role);}
-        const entry={...row,unitId:u.id,name:u.name,promotionId,roleId:role.id};delete entry.promotion;delete entry.role;
-        if(result.some(e=>e.unitId===u.id)){remember(msg(`${p.name}: alternative branches of ${u.name} merged; kept first target. Check preset. Full legacy entries are in v1 backup.`, `${p.name}: альтернативні гілки ${u.name} об’єднано; залишено перший target. Перевірте пресет. Повні старі записи — у копії v1.`));continue;}
-        result.push(entry);
-      }
-      p.variants[key]=result.map((e,i)=>({...e,priority:i+1}));
-    }
-    return p;
-  }
-  function profile(p) {
-    const levels={}, promotions={};
-    for (const [id,value] of Object.entries(p.levels)) {
-      const [u,promotionId]=ensureUnit(id,id,p.promotions[id] ?? '');
-      if(Object.hasOwn(levels,u.id) && levels[u.id] !== value){remember(msg(`${u.name}: distinct legacy levels merged; kept higher level. Originals in v1 backup.`, `${u.name}: різні старі рівні об’єднано; використано більший. Оригінали — у копії v1.`));levels[u.id]=Math.max(levels[u.id] ?? 0,value ?? 0);}
-      else levels[u.id]=value;
-      if(promotionId && !Object.hasOwn(promotions,u.id))promotions[u.id]=promotionId;
-    }
-    for (const [id,value] of Object.entries(p.promotions)) {
-      const [u,promotionId]=ensureUnit(id,id,value);
-      if(promotionId && !Object.hasOwn(promotions,u.id))promotions[u.id]=promotionId;
-    }
-    return {...p,levels,promotions};
-  }
-  state.customPresets=state.customPresets.map(preset);
-  state.profile=profile(state.profile);
-  for (const snapshot of state.snapshots) {
-    snapshot.legacyOriginal={profile:structuredClone(snapshot.profile),preset:structuredClone(snapshot.preset)};
-    snapshot.preset=preset(snapshot.preset); snapshot.profile=profile(snapshot.profile);
-  }
-  state.catalog=catalog;state.schemaVersion=2;state.migrationNotes=notes;
-  for(const s of state.snapshots)s.catalog=structuredClone(catalog);
-  return state;
-}

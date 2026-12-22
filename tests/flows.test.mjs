@@ -9,7 +9,7 @@ import { rangeGoldCost } from '../dist/economy.js';
 
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
 const account = () => {
-  const state = initialState(clone(catalog));
+  const state = initialState();
   Object.assign(state.profile, { name: 'Tester', wave: 120000, levels: { castle: 6900, 'town-archers': 11200, thor: 5100, zeus: 3550, mirror: 40 } });
   return state;
 };
@@ -42,7 +42,7 @@ test('first run: the wizard turns an empty browser into a filled dashboard', asy
     const targets = Object.fromEntries(saved.customPresets[0].variants.general.map(e => [e.unitId, [e.mode, e.value]]));
     assert.deepEqual(targets.thor, ['ratio', 0.0425]); assert.deepEqual(targets.mirror, ['fixed', 99]); assert.deepEqual(targets['white-mage'], ['none', null]);
     // History starts by itself, without a catalog copy.
-    assert.equal(saved.snapshots.length, 1); assert.equal(saved.snapshots[0].auto, true); assert.equal(Object.hasOwn(saved.snapshots[0], 'catalog'), false);
+    assert.equal(saved.snapshots.length, 1); assert.equal(saved.snapshots[0].auto, true);
     assert.equal(app.nodes['#modal'].open, false);
     assert.equal(globalThis.location.hash, 'dashboard');
     assert.match(app.page(), /data-account="gold"/); assert.doesNotMatch(app.nodes['#app'].innerHTML, /demo-banner/);
@@ -154,7 +154,7 @@ test('a build travels by link and by file, and is confirmed before it is added',
 
 test('editing the account keeps one automatic snapshot per day and shows what changed', async () => {
   const state = account();
-  state.snapshots.push({ id: 'old', label: 'Last week', createdAt: new Date(Date.now() - 7 * 86400000).toISOString(), profile: clone(state.profile), catalog: clone(catalog),
+  state.snapshots.push({ id: 'old', label: 'Last week', createdAt: new Date(Date.now() - 7 * 86400000).toISOString(), profile: clone(state.profile),
     preset: { id: 'custom-old', name: 'Old', version: '1.0.0', description: '', status: 'custom', updated: '2026-11-01', sourceIds: [], changelog: [], variants: { general: [] } } });
   await withApp(serializeBackup(state), async app => {
     await app.route('account');

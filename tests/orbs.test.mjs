@@ -67,9 +67,9 @@ test('unknown orb IDs, missing inventory, pending ranges and invalid state struc
 });
 test('old saves without orbs work; backup and snapshots retain independent inventory and assignments', () => {
   validateProfile(newProfile(),catalog);
-  const state=initialState(clone(catalog));state.profile=account();equip(state.profile);
-  state.snapshots.push({id:'orb-snapshot',label:'Orbs',createdAt:'2026-10-21T12:00:00Z',profile:clone(state.profile),catalog:clone(catalog),
+  const state=initialState();state.profile=account();equip(state.profile);
+  state.snapshots.push({id:'orb-snapshot',label:'Orbs',createdAt:'2026-10-21T12:00:00Z',profile:clone(state.profile),
     preset:{id:'orb-build',name:'Orbs',version:'1',status:'custom',updated:'2026-10-21',sourceIds:[],description:'',changelog:[],variants:{general:[]}}});
-  const imported=validateState(JSON.parse(JSON.stringify(state)));assert.deepEqual(imported.profile.orbs,state.profile.orbs);
+  const imported=validateState(JSON.parse(JSON.stringify(state)),catalog);assert.deepEqual(imported.profile.orbs,state.profile.orbs);
   imported.profile.orbs.inventory.power.values.damage=20;assert.equal(imported.snapshots[0].profile.orbs.inventory.power.values.damage,15);
 });

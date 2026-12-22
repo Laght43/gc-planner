@@ -8,8 +8,6 @@ export const ACCESSORY_TYPES = ['ring', 'earring', 'necklace', 'bracelet'];
 export const MAX_EQUIPMENT_LEVEL = 100;
 export const LINE_LIMITS = { B: 1, A: 2, S: 2, L: 3, E: 4, U: 4 };
 export const U_PROPERTY_SOURCE = 'user-provided:u-properties:2026-10-21';
-// Technical bound for archived lines from the previous, unverified U model.
-export const MAX_IMPORTED_LINES = 16;
 const stat = (id, en, uk, unit = '%', tier = 'normal', extra = {}) => ({ id, en, uk, unit, tier, source: EQUIPMENT_SOURCE, ...extra });
 export const EQUIPMENT_STATS = [
   stat('damage-flat', 'Damage', 'Шкода', 'flat'),
@@ -118,24 +116,9 @@ export function allowedStats(rarity, unit) {
     (!unit || !s.recipient || unit.kind === s.recipient) && (!unit || s.applicability !== 'archer-hero' || unit.kind === 'hero'));
 }
 
-// Preserve old U records without treating previously unverified lines as equipped bonuses.
-export function migrateEquipmentState(state) {
-  for (const profile of [state?.profile, ...(state?.snapshots ?? []).map(s => s?.profile)]) {
-    for (const loadout of Object.values(profile?.equipment ?? {})) for (const slot of ['weapon', 'accessory']) {
-      const item = loadout?.[slot];
-      if (item?.rarity !== 'U' || Object.hasOwn(item, 'unique') || !Array.isArray(item.lines)) continue;
-      const normal = [], archived = [];
-      for (const line of item.lines) (equipmentStat(line?.statId)?.tier === 'normal' && normal.length < 3 ? normal : archived).push(line);
-      item.lines = normal; item.unique = null;
-      if (archived.length) item.legacyLines = [...(item.legacyLines ?? []), ...archived];
-    }
-  }
-  return state;
-}
-
 const message = (en, uk) => getLang() === 'uk' ? uk : en;
 export function validateEquipment(equipment, catalog = null) {
-  if (equipment === undefined) return; // Existing v2 backups remain valid.
+  if (equipment === undefined) return; // Snapshots carry no gear.
   const fail = () => { throw new Error(message('Invalid equipment: check unit, slot, rarity, runes and stat lines.', 'Некоректне спорядження: перевірте юніта, слот, рідкість, руни та рядки бонусів.')); };
   const record = value => value && typeof value === 'object' && !Array.isArray(value);
   if (!record(equipment) || Object.keys(equipment).length > 500) fail();
@@ -150,7 +133,7 @@ export function validateEquipment(equipment, catalog = null) {
       if (item === null) continue;
       // Type is optional legacy metadata; the editor records items by slot only.
       if (!record(item) || !RARITIES.includes(item.rarity) || !(item.type == null || (slot === 'weapon' ? WEAPON_TYPES.includes(item.type) : ACCESSORY_TYPES.includes(item.type) || item.type === 'jewelry')) ||
-          !Array.isArray(item.lines) || item.lines.length > (LINE_LIMITS[item.rarity] ?? MAX_IMPORTED_LINES)) fail();
+          !Array.isArray(item.lines) || item.lines.length > LINE_LIMITS[item.rarity]) fail();
       // Missing/null means the level has not been recorded in this partial item.
       if (item.level != null && (!Number.isInteger(item.level) || item.level < 0 || item.level > MAX_EQUIPMENT_LEVEL)) fail();
       if (item.unique != null) {
@@ -173,14 +156,6 @@ export function validateEquipment(equipment, catalog = null) {
         if (s.tier === 'epic') epic++;
       }
       if (legendary > (['L', 'E'].includes(item.rarity) ? 1 : 0) || epic > (item.rarity === 'E' ? 1 : 0) || normal + legendary > (item.rarity === 'E' ? 3 : LINE_LIMITS[item.rarity])) fail();
-      if (item.legacyLines !== undefined) {
-        if (!Array.isArray(item.legacyLines) || item.legacyLines.length > MAX_IMPORTED_LINES) fail();
-        for (const line of item.legacyLines) {
-          const s = equipmentStat(line?.statId);
-          if (!s || s.tier === 'unique' || typeof line.value !== 'number' || !Number.isFinite(line.value) || line.value <= 0 || line.value > 1e9 ||
-              ['flat', 'count', 'level'].includes(s.unit) && !Number.isSafeInteger(line.value) || s.fixedValue !== undefined && line.value !== s.fixedValue) fail();
-        }
-      }
     }
   }
 }

@@ -196,6 +196,7 @@ select option{background:#1c271f;color:#eef3e8}
 .main-footer{margin:0 34px;padding:20px 0;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:11px;color:#7c8e80}
 .main-footer>span>span{padding:0 6px}
 .main-footer .icon{width:13px;height:13px}
+.notice>.icon-button{margin-left:auto;flex:none}
 .notice{display:flex;align-items:flex-start;gap:10px;padding:14px 18px;background:#1d2920;border:1px solid #36492f;border-radius:8px;color:#b3c7a9;font-size:12px;margin:18px 0}
 .notice .icon{width:17px;height:17px;margin-top:2px}
 .notice.danger{background:#33221f;border-color:#694139;color:#efb2a5}

@@ -7,7 +7,7 @@ import { SAVE_KEY } from '../dist/save-store.js';
 import { serializeBackup } from '../dist/backups.js';
 
 const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
-const fresh=()=>{const state=initialState(clone(catalog));state.profile.name='Initial';state.profile.wave=1000;return state;};
+const fresh=()=>{const state=initialState();state.profile.name='Initial';state.profile.wave=1000;return state;};
 let sequence=0;
 async function withApp(raw,run,{locks={request:async(_name,_options,callback)=>callback()}}={}) {
   const keys=['document','window','location','localStorage','fetch','confirm','FormData'];
@@ -79,27 +79,36 @@ test('saving is protected even when the external storage event was never deliver
   });
 });
 
-test('migration backs up original browser bytes and import uses the same alias conversion',async()=>{
-  const legacy=fresh();legacy.profile.levels['death-worm']=200;legacy.profile.dh=0;
-  legacy.catalog.units.push({...clone(catalog.units.find(u=>u.id==='worm')),id:'death-worm',name:'Death Worm'});
-  const raw=JSON.stringify(legacy,null,2);
+test('an adjusted save backs up the original browser bytes; an import backs up the save it replaces',async()=>{
+  const older=fresh();older.profile.levels['retired-hero']=200;older.profile.levels.worm=100;
+  const raw=JSON.stringify(older,null,2);
   await withApp(raw,async({storage,nodes,handlers,exportData})=>{
     assert.equal(storage.get(SAVE_KEY+':backup-before-change'),raw);
-    assert.equal(JSON.parse(storage.get(SAVE_KEY)).profile.levels.worm,200);
+    assert.deepEqual(JSON.parse(storage.get(SAVE_KEY)).profile.levels,{worm:100});
     for(const handler of handlers.change)await handler({target:{id:'import-file',dataset:{},files:[{size:new Blob([raw]).size,text:async()=>raw}],value:'old.json'}});
+    assert.match(nodes['#modal'].innerHTML,/retired-hero/); // the restore dialog names what will be skipped
     assert.equal(typeof nodes['#confirm-import'].onclick,'function');
     const beforeRestore=storage.get(SAVE_KEY);await nodes['#confirm-import'].onclick();
     assert.equal(storage.get(SAVE_KEY+':backup-before-change'),beforeRestore);
-    assert.equal((await exportData()).profile.levels.worm,200);
-    assert.equal(Object.hasOwn((await exportData()).profile,'dh'),false);
+    assert.deepEqual((await exportData()).profile.levels,{worm:100});
   });
 });
 
-test('large backup passes the actual file input handler and restores all snapshots',async()=>{
+test('a v2 save is not touched: it can be downloaded and names the version problem',async()=>{
+  const raw=JSON.stringify({...fresh(),schemaVersion:2,catalog});
+  await withApp(raw,async({storage,nodes,submitProfile})=>{
+    assert.match(nodes['#app'].innerHTML,/Unsupported file version: 2/);
+    assert.match(nodes['#page-content'].innerHTML,/data-action="export-corrupt"/);
+    await submitProfile('Typed over',1);
+    assert.equal(storage.get(SAVE_KEY),raw);
+  });
+});
+
+test('a backup with history passes the actual file input handler and restores all snapshots',async()=>{
   const backup=fresh();
   const preset={id:'history',name:'History',version:'1',description:'',status:'custom',updated:'2026-11-01',sourceIds:[],changelog:[],variants:{general:[]}};
-  for(let i=0;i<100;i++)backup.snapshots.push({id:String(i),label:'Snapshot',createdAt:'2026-11-01T00:00:00Z',catalog:clone(catalog),profile:clone(backup.profile),preset:clone(preset)});
-  const raw=JSON.stringify(backup,null,2);assert(new Blob([raw]).size>5*1024*1024);
+  for(let i=0;i<100;i++)backup.snapshots.push({id:String(i),label:'Snapshot',createdAt:'2026-11-01T00:00:00Z',profile:clone(backup.profile),preset:clone(preset)});
+  const raw=JSON.stringify(backup,null,2);
   await withApp(serializeBackup(fresh()),async({nodes,handlers,exportData})=>{
     for(const handler of handlers.change)await handler({target:{id:'import-file',dataset:{},files:[{size:new Blob([raw]).size,text:async()=>raw}],value:'large.json'}});
     assert.equal(typeof nodes['#confirm-import'].onclick,'function');await nodes['#confirm-import'].onclick();
@@ -159,14 +168,13 @@ test('a delayed dialog save rejects duplicate submissions',async()=>{
   },{locks});
 });
 
-test('a queued storage event adopts the actual latest save and uses the common migration',async()=>{
+test('a queued storage event adopts the actual latest save and uses the common preparation',async()=>{
   await withApp(serializeBackup(fresh()),async({storage,windowHandlers,exportData})=>{
-    const latest=fresh();latest.profile.name='Latest';latest.profile.levels['death-worm']=100;
-    latest.catalog.units.push({...clone(catalog.units.find(u=>u.id==='worm')),id:'death-worm',name:'Death Worm'});
+    const latest=fresh();latest.profile.name='Latest';latest.profile.levels={worm:100,'retired-hero':5};
     storage.set(SAVE_KEY,serializeBackup(latest));
     windowHandlers.storage({key:SAVE_KEY,newValue:serializeBackup(fresh())});
     const exported=await exportData();
-    assert.equal(exported.profile.name,'Latest');assert.equal(exported.profile.levels.worm,100);
+    assert.equal(exported.profile.name,'Latest');assert.deepEqual(exported.profile.levels,{worm:100});
   });
 });
 

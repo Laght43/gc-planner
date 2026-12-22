@@ -5,7 +5,7 @@ import { initialState, clone, validateState, validateProfile, newProfile, record
 
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
 const preset = { id: 'custom-a', name: 'A', version: '1.0.0', description: '', status: 'custom', updated: '2026-11-01', sourceIds: [], changelog: [], variants: { general: [] } };
-const fresh = () => { const s = initialState(clone(catalog)); s.profile.wave = 1000; s.profile.levels.thor = 100; return s; };
+const fresh = () => { const s = initialState(); s.profile.wave = 1000; s.profile.levels.thor = 100; return s; };
 const at = (day, hour = 12) => new Date(2026, 10, day, hour);
 const record = (state, day, hour, id = `auto-${day}-${hour}`) => recordAutoSnapshot(state, { preset, label: `Wave ${state.profile.wave}`, id, now: at(day, hour) });
 
@@ -19,13 +19,12 @@ test('one automatic snapshot per day holds the final state of that day', () => {
   assert.equal(state.snapshots[0].profile.levels.thor, 150);
   assert.equal(state.snapshots[0].label, 'Wave 1200');
   assert.equal(state.snapshots[0].auto, true);
-  assert.equal(Object.hasOwn(state.snapshots[0], 'catalog'), false); // the catalog copy is what makes manual snapshots large
   // A new day without progress records nothing; progress starts the next snapshot.
   assert.equal(record(state, 2, 9), null);
   state.profile.levels.thor = 151;
   assert.equal(record(state, 2, 10), 'created');
   assert.equal(state.snapshots.length, 2);
-  validateState(state, []);
+  validateState(state, catalog);
   // The stored copy is independent of later edits.
   state.profile.levels.thor = 999;
   assert.equal(state.snapshots[1].profile.levels.thor, 151);
@@ -36,7 +35,7 @@ test('automatic snapshots need a wave and never rewrite a manual snapshot', () =
   state.profile.wave = null;
   assert.equal(record(state, 1, 9), null);
   state.profile.wave = 1000;
-  state.snapshots.push({ id: 'manual', label: 'Before event', createdAt: at(1, 8).toISOString(), profile: clone(state.profile), preset: clone(preset), catalog: clone(catalog) });
+  state.snapshots.push({ id: 'manual', label: 'Before event', createdAt: at(1, 8).toISOString(), profile: clone(state.profile), preset: clone(preset) });
   assert.equal(record(state, 1, 9), null); // identical progress
   state.profile.wave = 1010;
   assert.equal(record(state, 1, 10), 'created');
@@ -90,7 +89,7 @@ test('optional gold fields are validated and absent in old saves', () => {
 test('a manual snapshot in between does not start a second automatic snapshot that day', () => {
   const state = fresh();
   assert.equal(record(state, 3, 9), 'created');
-  state.snapshots.push({ id: 'manual', label: 'Manual', createdAt: at(3, 12).toISOString(), profile: clone(state.profile), preset: clone(preset), catalog: clone(catalog) });
+  state.snapshots.push({ id: 'manual', label: 'Manual', createdAt: at(3, 12).toISOString(), profile: clone(state.profile), preset: clone(preset) });
   state.profile.levels.thor = 300;
   assert.equal(record(state, 3, 18), 'updated');
   assert.equal(state.snapshots.filter(s => s.auto).length, 1);

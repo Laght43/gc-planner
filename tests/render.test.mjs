@@ -303,42 +303,17 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     for(const page of ['history','sources','data']){await route(page);assert(nodes['#page-content'].innerHTML.length>100);if(page==='data'){assert.match(nodes['#app'].innerHTML,/href="#data"[^>]*aria-current="page"/);assert.match(nodes['#page-content'].innerHTML,/id="import-file"/);assert.match(nodes['#page-content'].innerHTML,/data-action="export"/);}}
     await route('admin');assert.match(nodes['#page-content'].innerHTML,/id="import-file"/); // the retired route is ignored
     const persisted=JSON.parse(storage.get('gc-planner:v1'));
-    assert.equal(persisted.schemaVersion,2);
-    assert.equal(Object.hasOwn(persisted.profile,'dh'),false);
-    assert.equal(Object.hasOwn(persisted.catalog,'dhModes'),false);
+    assert.equal(persisted.schemaVersion,3);assert.equal(persisted.catalog,undefined);
     await route('dashboard');assert.match(nodes['#page-content'].innerHTML,/Thor/);
 
-    // An older save arriving from another tab must also export without global DH.
-    persisted.profile.dh=0;
-    persisted.catalog.units.find(u=>u.id==='white-mage').maxLevel=null;
-    persisted.catalog.units.find(u=>u.id==='white-mage').currencyId='gold';
-    persisted.catalog.units.find(u=>u.id==='mirror').maxLevel=null;
-    persisted.catalog.dhModes=[{id:'0',name:'No DH',enabled:true}];
-    storage.set('gc-planner:v1',JSON.stringify(persisted));
-    windowHandlers.storage({key:'gc-planner:v1',newValue:JSON.stringify(persisted)});
-    let download;
-    document.createElement=()=>({click(){download=saved.fetch(this.href).then(r=>r.json());}});
-    await click({action:'export'});
-    const exported=await download;
-    assert.equal(Object.hasOwn(exported.profile,'dh'),false);
-    assert.equal(Object.hasOwn(exported.catalog,'dhModes'),false);
-    assert.equal(exported.catalog.units.find(u=>u.id==='white-mage').maxLevel,10000);
-    assert.equal(exported.catalog.units.find(u=>u.id==='mirror').maxLevel,99);
-    // Restoring an older backup upgrades its catalog before showing progress.
-    const oldBackup=structuredClone(exported);
-    oldBackup.profile.name='Imported capped account';
-    oldBackup.catalog.units.find(u=>u.id==='white-mage').maxLevel=null;
-    oldBackup.catalog.units.find(u=>u.id==='white-mage').currencyId='gold';
-    oldBackup.catalog.units.find(u=>u.id==='mirror').maxLevel=null;
+    const backup=structuredClone(persisted);
+    backup.profile.name='Imported capped account';
     await route('data');nodes['#confirm-import']={};
-    for(const f of handlers.change??[])await f({target:{id:'import-file',dataset:{},files:[{size:1000,text:async()=>JSON.stringify(oldBackup)}],value:'backup.json'}});
+    for(const f of handlers.change??[])await f({target:{id:'import-file',dataset:{},files:[{size:1000,text:async()=>JSON.stringify(backup)}],value:'backup.json'}});
     assert.equal(typeof nodes['#confirm-import'].onclick,'function');
     await nodes['#confirm-import'].onclick();
     const imported=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(imported.profile.name,'Imported capped account');
-    assert.equal(imported.catalog.units.find(u=>u.id==='white-mage').maxLevel,10000);
-    assert.equal(imported.catalog.units.find(u=>u.id==='white-mage').currencyId,'crystals');
-    assert.equal(imported.catalog.units.find(u=>u.id==='mirror').maxLevel,99);
     assert.equal(imported.profile.levels['white-mage'],10000);
     await route('account');
     assert.match(nodes['#page-content'].innerHTML,/data-account="level" data-id="white-mage" value="10000"/);
@@ -377,59 +352,4 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
 
 
   } finally {timers.forEach(clearTimeout);globalThis.setTimeout=realSetTimeout;for(const key of globals)if(saved[key]===undefined)delete globalThis[key];else globalThis[key]=saved[key];}
-});
-
-test('startup cleans global DH from an existing browser save before exporting',async()=>{
-  const keys=['document','window','location','localStorage','fetch'];
-  const saved=Object.fromEntries(keys.map(k=>[k,globalThis[k]]));
-  const {initialState}=await import('../dist/core.js');
-  const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
-  const state=initialState(catalog);
-  for(const u of state.catalog.units.filter(u=>u.kind==='tower'))u.promotions=[];
-  for(const u of state.catalog.units) {
-    if(['hero','tower','castle-part','castle-base'].includes(u.kind)&&u.maxLevel!==null)u.maxLevel=null;
-    if(u.kind==='hero')u.currencyId='gold';
-  }
-  state.profile.levels['white-mage']=10000;
-  state.profile.levels.mirror=99;
-  state.profile.dh=4;
-  state.profile.wave=10000;
-  state.profile.levels['devil-horn']=2;
-  state.catalog.dhModes=[{id:'0',name:'No DH',enabled:true}];
-  const storage=new Map([['gc-planner:v1',JSON.stringify(state)]]);
-  const handlers={},timers=[];
-  const realSetTimeout=globalThis.setTimeout;
-  globalThis.setTimeout=(fn,ms,...args)=>{const id=realSetTimeout(fn,ms,...args);timers.push(id);return id;};
-  const nodes=new Map();
-  let download;
-  globalThis.document={documentElement:{lang:'en'},title:'',
-    querySelector:s=>{if(!nodes.has(s))nodes.set(s,{innerHTML:'',textContent:'',classList:{add(){},remove(){}}});return nodes.get(s);},
-    querySelectorAll:()=>[],addEventListener:(type,f)=>(handlers[type]??=[]).push(f),
-    createElement:()=>({click(){download=saved.fetch(this.href).then(r=>r.json());}})};
-  globalThis.window={addEventListener(){},scrollTo(){},navigator:{locks:{request:async(_name,_options,callback)=>callback()}}};
-  globalThis.location={hash:'#data'};
-  globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
-  globalThis.fetch=async url=>({ok:true,json:async()=>JSON.parse(await readFile(new URL(`../dist/${url.replace('./','')}`,import.meta.url),'utf8'))});
-  try {
-    await import('../dist/app.js?legacy-dh-startup');
-    for(let i=0;i<100&&!nodes.get('#page-content')?.innerHTML;i++)await new Promise(r=>setTimeout(r,10));
-    const cleaned=JSON.parse(storage.get('gc-planner:v1'));
-    assert.equal(Object.hasOwn(cleaned.profile,'dh'),false);
-    assert(cleaned.catalog.units.find(u=>u.id==='worm').promotions.some(p=>p.id==='death-worm-ii'));
-    assert.equal(cleaned.profile.promotions.worm,undefined);
-    assert.equal(cleaned.catalog.units.find(u=>u.id==='white-mage').maxLevel,10000);
-    assert.equal(cleaned.catalog.units.find(u=>u.id==='white-mage').currencyId,'crystals');
-    assert.equal(cleaned.catalog.units.find(u=>u.id==='mirror').maxLevel,99);
-    assert.equal(cleaned.profile.levels['white-mage'],10000);
-    assert.equal(cleaned.profile.levels.mirror,99);
-    assert.equal(Object.hasOwn(cleaned.catalog,'dhModes'),false);
-    const button={dataset:{action:'export'}};
-    for(const handler of handlers.click)handler({target:{closest:()=>button},preventDefault(){}});
-    const exported=await download;
-    assert.deepEqual(exported,cleaned);
-    assert.equal(exported.profile.levels['devil-horn'],2);
-  } finally {
-    timers.forEach(clearTimeout);globalThis.setTimeout=realSetTimeout;
-    for(const k of keys)if(saved[k]===undefined)delete globalThis[k];else globalThis[k]=saved[k];
-  }
 });

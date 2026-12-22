@@ -1,8 +1,6 @@
 import { getLang } from './i18n.js';
 
-// Full account backups include historical catalogs. The old 5 MiB limit was
-// smaller than files produced by our own exporter. Catalog-only imports retain
-// their independent 5 MiB bound.
+// A safety bound for files; what the browser can actually keep is its localStorage quota.
 export const MAX_BACKUP_BYTES = 128 * 1024 * 1024;
 export const backupBytes = text => new TextEncoder().encode(text).byteLength;
 export function checkBackupSize(bytes) {
