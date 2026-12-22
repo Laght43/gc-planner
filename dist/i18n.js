@@ -377,92 +377,6 @@ export const UNIT_NOTES_EN = {
   'strange-key': 'Treasure (Accessory, purchased for 99 crystals): +1% extra item drop chance in Dungeons (no level upgrades).'
 };
 
-const SOURCES_UK = {
-  'level-caps-2026': {
-    kind: 'Вікі та звірка зі спільнотою',
-    summary: '11 героїв підтримки досягають максимуму 10 000 з Old Statue. Mirror і частина захистів замку мають максимум 99; Tree та Trophy — 21. Повні джерела — у docs/LEVEL_CAPS.md.',
-    limitations: 'Вказано остаточний можливий максимум; відкриття Old Statue та етапи ранньої золотої/пізньої кристальної прокачки не моделюються. Атакувальні частини замку й Poison Castle Base не обмежені рівнем 99.'
-  },
-  'tower-promotions-2026': {
-    kind: 'Довідник спільноти',
-    summary: 'Гілки Worm, Lightning Tower, Flame Tower, Frozen Tower, Barracks і Tree. Повний список джерел — у docs/TOWER_PROMOTIONS.md.',
-    limitations: 'Вікі пропускає деякі пізні стадії, тому дані звірено з таблицею v1.50.14. Патчноути повідомляють про нові promotions Thorn Worm, але підтверджених назв гілок поки немає; вигадані назви не додаються.'
-  },
-  'orb-tooltips-2026': {
-    kind: 'Записані ігрові описи',
-    summary: 'Типи орбів та точні мінімальні/максимальні значення з підказок покупки. Додаткові джерела з часовими позначками наведені біля орба та в docs/ORBS.md.',
-    limitations: 'Історичні відео можуть відрізнятися від поточного балансу. Непідтверджені діапазони недоступні. Повна сумісність кольорів, стихій і promotions не перевіряється. Бонуси записуються без розрахунку сили білду.'
-  },
-  'wiki-equipment-2026': {
-    kind: 'Вікі спільноти',
-    summary: 'Типи зброї, слот прикраси, кількість рядків B–E, звичайні та легендарні бонуси, епічні бонуси рівнів умінь.',
-    limitations: 'Сторінка не описує U та актуальні умови відкриття спорядження TA/веж. Діапазони бонусів приблизні й не використовуються як перевірені caps. Сумісність типу зброї з кожним юнітом повністю не змодельована. Сила білду не розраховується.'
-  },
-  'lightning-2026': {
-    kind: 'Рекомендація спільноти',
-    summary: 'Thor 0.05, Zeus 0.04, Dark Lightning Archer 0.03; TA — діапазон 0.1–0.3. Castle рекомендовано як половину рівня TA. Це порада одного автора, а не офіційний баланс гри.',
-    limitations: 'DH-рівень не вказано. Для TA обрано нижню межу 0.1. Пораду автора про Castle = TA × 0.5 вилучено зі стартових рекомендацій: це не механіка гри. Порядок пріоритетів — налаштування планера, не виміряний ROI.'
-  },
-  'physical-2022': {
-    kind: 'Архівний гайд спільноти',
-    summary: 'Історичні орієнтири: Castle 0.06, Giants і Dark Bowmaster 0.04, Sniper 0.030–0.035, Edward 0.02–0.03, Dark Elf 0.01–0.02.',
-    limitations: 'Архівний гайд, не підтверджений як актуальна meta 2026. Пресет використовує нижні межі наведених діапазонів. Початковий гайд орієнтований на ранній прогрес від 2 000 до 100 000 хвиль.'
-  },
-  'support-2026': {
-    kind: 'Обговорення спільноти',
-    summary: 'Обговорення Dark Hunter, Dark Assassin, Dark Skeleton і Chrono в lightning-білді.',
-    limitations: 'Не містить надійних числових цілей для support. Їм не призначено вигаданих рівнів або ratio.'
-  },
-  'dh-2026': {
-    kind: 'Колекція білдів спільноти',
-    summary: 'Приклади реальних DH+5 білдів з рівнями, предметами та skill tree.',
-    limitations: 'Приклади акаунтів не є універсальними target ratio. Джерело використано лише для підтвердження DH+5; автоматичних DH-множників у планері немає.'
-  },
-  'wiki-2026': {
-    kind: 'Вікі спільноти',
-    summary: 'Довідник базових героїв (41 герой та їхні промоушени), лідерів, зовнішніх веж, частин і основ замку, міських будівель, вівтарів та 42 скарбів.',
-    limitations: 'Окремі статті англомовної вікі не містять власних назв для деяких проміжних або пізніх гілок промоушенів; такі гілки позначено як Left/Middle/Right відповідно до структури дерева.'
-  },
-  'laku-sheet-2026': {
-    kind: 'Довідкова таблиця спільноти',
-    summary: 'Актуальна таблиця всіх героїв (включно з Ignis і Tinker), 12 лідерів (включно з Viper) та зовнішніх веж станом на версію гри 1.50.14 (жовтень 2026).',
-    limitations: 'Використано для верифікації списку юнітів, елементів та гілок промоушенів; числові цілі (ratios) звідси не призначалися.'
-  }
-};
-
-const SOURCES_EN = {
-  'lightning-2026': {
-    kind: 'Community recommendation',
-    summary: 'Thor 0.05, Zeus 0.04, Dark Lightning Archer 0.03; TA range 0.1–0.3. Castle suggested at half of TA level. This is a single author recommendation, not official game balance.',
-    limitations: 'DH level not specified. Lower bound 0.1 selected for TA. Author rule Castle = TA × 0.5 omitted from default targets as it is not a game mechanic. Priority order is a planner setting, not measured gold ROI.'
-  },
-  'physical-2022': {
-    kind: 'Archived community guide',
-    summary: 'Historical targets: Castle 0.06, Giants & Dark Bow Master 0.04, Sniper 0.030–0.035, Edward 0.02–0.03, Dark Elf 0.01–0.02.',
-    limitations: 'Archived guide, not verified as current 2026 meta. Lower bounds of ranges are used. Original guide targeted early progression from wave 2,000 to 100,000.'
-  },
-  'support-2026': {
-    kind: 'Community discussion',
-    summary: 'Discussion of Dark Hunter, Dark Assassin, Dark Skeleton, and Chrono in a lightning build.',
-    limitations: 'Does not provide universal numeric targets for support heroes. No invented levels or ratios are assigned.'
-  },
-  'dh-2026': {
-    kind: 'Community build collection',
-    summary: 'Real DH+5 account showcases with unit levels, items, and skill trees.',
-    limitations: 'Individual account showcases are not universal target ratios. Used to verify DH+5 mechanics; no automatic DH multipliers are applied.'
-  },
-  'wiki-2026': {
-    kind: 'Community wiki',
-    summary: 'Reference directory of base heroes (41 heroes and their promotions), leaders, exterior towers, castle parts and bases, town buildings, altars, and 42 treasures.',
-    limitations: 'Some English wiki pages omit distinct names for certain intermediate or late promotion branches; those branches are labeled Left/Middle/Right according to the promotion tree.'
-  },
-  'laku-sheet-2026': {
-    kind: 'Community reference sheet',
-    summary: 'Up-to-date reference sheet of all heroes (including Ignis and Tinker), 12 leaders (including Viper), and exterior towers as of game version 1.50.14 (October 2026).',
-    limitations: 'Used to verify the unit roster, elements, and promotion branches; numeric ratios were not assigned from this sheet.'
-  }
-};
-
 export const STRINGS = {
   en: {
     metaTitle: 'GC Planner — Your Next Upgrade',
@@ -476,7 +390,6 @@ export const STRINGS = {
     navDashboard: 'Overview',
     navPresets: 'Build',
     navHistory: 'History',
-    navSources: 'How we calculate',
     navData: 'Data & Backups',
     localNoteTitle: 'Your progress stays yours',
     localNoteSub: 'Data is saved locally in this browser. No account required.',
@@ -485,7 +398,6 @@ export const STRINGS = {
     breadcrumbDashboard: 'Overview',
     breadcrumbPresets: 'Build',
     breadcrumbHistory: 'History',
-    breadcrumbSources: 'How we calculate',
     breadcrumbData: 'Data',
     langLabel: 'Language',
     statusDemo: 'Demo mode',
@@ -495,7 +407,6 @@ export const STRINGS = {
     demoBannerText: 'You are viewing a <b>demo account</b>. Levels are examples, not recommendations.',
     demoBannerAction: 'Create your profile',
     footerTagline: 'Every upgrade counts.',
-    footerSourcesLink: 'About recommendations',
     disabledSuffix: ' (disabled)',
     notSelected: 'Not selected',
     noLevel: 'No level',
@@ -546,7 +457,7 @@ export const STRINGS = {
     filterSupport: 'No target',
     emptyCategoryUnits: 'No units in this filter yet.',
     emptyNoPresetsYet: 'You have no builds yet. Click "Configure targets" to build your roster.',
-    methodNoteHtml: 'Targets are benchmarks from your selected build. They do not model items or skill tree. Gold costs follow a community model checked against in-game prices; castle below 216 and Town Archers below 586 are estimates (≈). <a href="#sources">How we calculate →</a>',
+    methodNoteHtml: 'Targets are benchmarks from your selected build. They do not model items or skill tree. Gold costs follow a community model checked against in-game prices; castle below 216 and Town Archers below 586 are estimates (≈).',
     upgradesTitle: 'What to upgrade next?',
     upgradesSub: 'Enter your gold to get a spending plan. Without it you see the largest gaps.',
     sortLabel: 'Order',
@@ -666,23 +577,6 @@ export const STRINGS = {
     needSecondSnapshotNotice: 'Save one more snapshot to compare levels, ratios, and daily progression speed.',
     savedSnapshotsHeading: 'Saved snapshots',
     deleteSnapshotAria: label => `Delete snapshot ${label}`,
-    sourcesEyebrow: 'HOW WE CALCULATE',
-    sourcesTitle: 'Behind every number is a source.',
-    sourcesSub: 'What we know, where recommendations come from, and how we calculate readiness.',
-    methodHeading: 'Transparent methodology',
-    methodIntro: 'Targets round up to the next whole level. Fixed levels do not scale with wave. Optional and No target entries are excluded from readiness and rankings.',
-    methodCol1Title: 'Target Readiness',
-    methodCol1Body: 'Average of min(current / target, 1) across all numeric targets. Every numeric target has equal weight. Overleveling one unit never masks another unit falling behind. If wave or level data is missing, overall percentage is hidden.',
-    methodCol2Title: 'Upgrade Queue',
-    methodCol2Body: 'Defaults to largest relative gap (1 − current / target). Alternatives: build priority order or cheapest targets first by gold. With “Gold on hand” filled in, the spending plan splits that gold across targets. This is not a DPS-per-gold ROI simulation.',
-    methodCol3Title: 'Status Colors — UI Rules',
-    methodCol3Body: 'Under 80% — red; 80–99% — yellow; 100–110% — green; above 110% — blue. These thresholds are visual indicators, not internal Grow Castle mechanics.',
-    methodCol4Title: 'Treasures & Devil Horn',
-    methodCol4Body: 'Devil Horn (+1…+5) and other treasures (up to +10 or unupgradable) are added under "Treasures (Other)" (up to 4 slots) and "Treasures (Weapon)" (1 slot).',
-    sourceRegistryHeading: 'Source Registry',
-    sourceRegistryReviewed: date => `Last reviewed ${date}`,
-    updatingRecsHeading: 'Updating Recommendations',
-    updatingRecsBody: 'These are curated reference materials, not an automated live meta feed. You can customize builds in the editor. To update built-in builds, edit data/presets.json and data/sources.json, bump the version, and append to the changelog. User builds are never overwritten.',
     dataEyebrow: 'YOUR DATA',
     dataTitle: 'Your progress under your control.',
     dataSub: 'Backups and data transfer across browsers or devices.',
@@ -903,7 +797,6 @@ export const STRINGS = {
     navDashboard: 'Огляд',
     navPresets: 'Білд',
     navHistory: 'Історія',
-    navSources: 'Як рахуємо',
     navData: 'Дані та резервні копії',
     localNoteTitle: 'Ваш прогрес — у вас',
     localNoteSub: 'Дані зберігаються у цьому браузері. Без реєстрації.',
@@ -912,7 +805,6 @@ export const STRINGS = {
     breadcrumbDashboard: 'Огляд',
     breadcrumbPresets: 'Білд',
     breadcrumbHistory: 'Історія',
-    breadcrumbSources: 'Як рахуємо',
     breadcrumbData: 'Дані',
     langLabel: 'Мова',
     statusDemo: 'Демонстраційний режим',
@@ -922,7 +814,6 @@ export const STRINGS = {
     demoBannerText: 'Ви переглядаєте <b>демо-акаунт</b>. Рівні — приклад, а не рекомендація.',
     demoBannerAction: 'Створити свій профіль',
     footerTagline: 'Кожен апгрейд має значення.',
-    footerSourcesLink: 'Про рекомендації',
     disabledSuffix: ' (вимкнено)',
     notSelected: 'Не обрано',
     noLevel: 'Без рівня',
@@ -973,7 +864,7 @@ export const STRINGS = {
     filterSupport: 'Без цілі',
     emptyCategoryUnits: 'У цій категорії поки немає юнітів.',
     emptyNoPresetsYet: 'У вас ще немає створених білдів. Натисніть «Налаштувати цілі», щоб зібрати свій білд.',
-    methodNoteHtml: 'Цілі — орієнтири вибраного білду. Вони не враховують предмети та skill tree. Вартість у золоті рахується за моделлю спільноти, звіреною з цінами в грі; Castle нижче 216 і Town Archers нижче 586 — оцінка (≈). <a href="#sources">Як рахуємо →</a>',
+    methodNoteHtml: 'Цілі — орієнтири вибраного білду. Вони не враховують предмети та skill tree. Вартість у золоті рахується за моделлю спільноти, звіреною з цінами в грі; Castle нижче 216 і Town Archers нижче 586 — оцінка (≈).',
     upgradesTitle: 'Що прокачати далі?',
     upgradesSub: 'Впишіть золото — отримаєте план витрат. Без нього показуємо найбільші відставання.',
     sortLabel: 'Порядок',
@@ -1093,23 +984,6 @@ export const STRINGS = {
     needSecondSnapshotNotice: 'Збережіть ще один знімок, щоб порівняти рівні, коефіцієнти та середній темп прогресу.',
     savedSnapshotsHeading: 'Збережені знімки',
     deleteSnapshotAria: label => `Видалити знімок ${label}`,
-    sourcesEyebrow: 'ЯК РАХУЄМО',
-    sourcesTitle: 'За кожною цифрою — джерело.',
-    sourcesSub: 'Що ми знаємо, звідки беремо рекомендації та як рахуємо прогрес.',
-    methodHeading: 'Прозора методика',
-    methodIntro: 'Ціль округлюється вгору до цілого рівня. Фіксований рівень не залежить від хвилі. «Опціонально» і «Без цілі» не беруть участі в рейтингу.',
-    methodCol1Title: 'Відповідність цілям',
-    methodCol1Body: 'Середнє значення min(рівень / ціль, 1) для всіх числових цілей. Всі цілі мають однакову вагу. Надлишок одного юніта не компенсує відставання іншого. Якщо бракує хвилі або рівня — загальний відсоток не показуємо.',
-    methodCol2Title: 'Черга прокачки',
-    methodCol2Body: 'За замовчуванням — найбільше відносне відставання (1 − рівень / ціль). Альтернативи: порядок білда або спершу найдешевші за золотом цілі. Якщо заповнено «Маю золота», план витрат розподіляє це золото між цілями. Це не розрахунок приросту DPS на одиницю золота.',
-    methodCol3Title: 'Кольори — правила інтерфейсу',
-    methodCol3Body: 'Менше 80% — червоний; 80–99% — жовтий; 100–110% — зелений; понад 110% — синій. Ці пороги обрані для наочності, вони не є правилами Grow Castle.',
-    methodCol4Title: 'Скарби та Devil Horn',
-    methodCol4Body: 'Devil Horn (+1…+5) та інші скарби (до +10 або без прокачки) додаються у вкладках «Скарби (інші)» (до 4 слотів) та «Скарби (зброя)» (1 слот).',
-    sourceRegistryHeading: 'Реєстр джерел',
-    sourceRegistryReviewed: date => `Останній перегляд: ${date}`,
-    updatingRecsHeading: 'Оновлення рекомендацій',
-    updatingRecsBody: 'Це добірка стартових даних, а не автоматична стрічка мети. Власний білд можна змінити у редакторі. Для оновлення вбудованої бібліотеки власник сайту редагує data/presets.json і data/sources.json, підвищує версію та додає запис про зміни. Копії користувачів не перезаписуються.',
     dataEyebrow: 'ВАШІ ДАНІ',
     dataTitle: 'Ваш прогрес під вашим контролем.',
     dataSub: 'Резервні копії та перенесення даних між браузерами.',
@@ -1359,16 +1233,4 @@ export function localizeCatalogData(catalog, lang = currentLang) {
     }
   }
   return catalog;
-}
-
-export function localizeSource(source, lang = currentLang) {
-  if (!source) return source;
-  const map = lang === 'uk' ? SOURCES_UK[source.id] : SOURCES_EN[source.id];
-  if (!map) return source;
-  return {
-    ...source,
-    kind: map.kind ?? source.kind,
-    summary: map.summary ?? source.summary,
-    limitations: map.limitations ?? source.limitations
-  };
 }

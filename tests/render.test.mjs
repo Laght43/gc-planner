@@ -27,9 +27,10 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     const navigation=nodes['#app'].innerHTML.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
     for(const id of ['dashboard','account','presets','history'])assert.match(navigation,new RegExp(`href="#${id}"`));
     // Reference pages live in the settings menu, not in the main navigation.
-    assert.doesNotMatch(navigation,/href="#(data|sources)"/);
+    assert.doesNotMatch(navigation,/href="#data"/);
     const menu=nodes['#app'].innerHTML.match(/<details class="menu">([\s\S]*?)<\/details>/)[1];
-    for(const id of ['sources','data'])assert.match(menu,new RegExp(`href="#${id}"`));
+    assert.match(menu,/href="#data"/);
+    assert.doesNotMatch(nodes['#app'].innerHTML+nodes['#page-content'].innerHTML,/#sources/);
     assert.doesNotMatch(nodes['#app'].innerHTML,/admin/i);
     assert.match(nodes['#page-content'].innerHTML,/CASTLE LEVEL/);assert.match(nodes['#page-content'].innerHTML,/TOWN ARCHERS/);
     assert.doesNotMatch(nodes['#page-content'].innerHTML,/id="dh-select"/);
@@ -300,8 +301,8 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     await click({action:'close-modal'});
     await route('dashboard');
     assert.match(nodes['#page-content'].innerHTML,/data-action="open-equipment" data-id="archer"/);
-    for(const page of ['history','sources','data']){await route(page);assert(nodes['#page-content'].innerHTML.length>100);if(page==='data'){assert.match(nodes['#app'].innerHTML,/href="#data"[^>]*aria-current="page"/);assert.match(nodes['#page-content'].innerHTML,/id="import-file"/);assert.match(nodes['#page-content'].innerHTML,/data-action="export"/);}}
-    await route('admin');assert.match(nodes['#page-content'].innerHTML,/id="import-file"/); // the retired route is ignored
+    for(const page of ['history','data']){await route(page);assert(nodes['#page-content'].innerHTML.length>100);if(page==='data'){assert.match(nodes['#app'].innerHTML,/href="#data"[^>]*aria-current="page"/);assert.match(nodes['#page-content'].innerHTML,/id="import-file"/);assert.match(nodes['#page-content'].innerHTML,/data-action="export"/);}}
+    for(const retired of ['admin','sources'])await route(retired);assert.match(nodes['#page-content'].innerHTML,/id="import-file"/); // retired routes are ignored
     const persisted=JSON.parse(storage.get('gc-planner:v1'));
     assert.equal(persisted.schemaVersion,3);assert.equal(persisted.catalog,undefined);
     await route('dashboard');assert.match(nodes['#page-content'].innerHTML,/Thor/);

@@ -8,7 +8,7 @@ import { createOnboarding } from './onboarding-ui.js';
 import { exportBuild, importBuild, encodeBuildLink, decodeBuildLink, buildFromAccount, BUILD_LINK_PREFIX } from './build-share.js';
 
 import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, supportsLevel, slotUsage, validateDeck, minLevel, levelLimit } from './catalog.js';
-import { getLang, setLang, getLocale, ui, LANG_STORAGE_KEY, SUPPORTED_LANGS, localizeCatalogData, localizeSource, STRINGS } from './i18n.js';
+import { getLang, setLang, getLocale, ui, LANG_STORAGE_KEY, SUPPORTED_LANGS, localizeCatalogData, STRINGS } from './i18n.js';
 import { supportsEquipment } from './equipment.js';
 import { applyOrbDraft } from './orbs.js';
 import { createEquipmentEditor, equipmentText, equipmentSummary } from './equipment-ui.js';
@@ -74,7 +74,7 @@ const icons = {
 };
 // Routes shown in the main navigation and those tucked into the settings menu.
 const MAIN_ROUTES = ['dashboard', 'account', 'presets', 'history'];
-const SETTINGS_ROUTES = ['sources', 'data'];
+const SETTINGS_ROUTES = ['data'];
 const ROUTES = [...MAIN_ROUTES, ...SETTINGS_ROUTES];
 // Equipment used to be its own page; old links land on the account, where gear is now edited.
 const LEGACY_ROUTES = { equipment: 'account' };
@@ -202,8 +202,8 @@ function persistQuiet() {
 function shell() {
   const s = ui(), lang = getLang();
   const navMeta = { dashboard: ['grid', s.navDashboard], account: ['user', s.navAccount], presets: ['sliders', s.navPresets], history: ['clock', s.navHistory],
-    sources: ['book', s.navSources], data: ['download', s.navData] };
-  const titles = { dashboard: s.breadcrumbDashboard, account: s.breadcrumbAccount, presets: s.breadcrumbPresets, history: s.breadcrumbHistory, sources: s.breadcrumbSources, data: s.breadcrumbData };
+    data: ['download', s.navData] };
+  const titles = { dashboard: s.breadcrumbDashboard, account: s.breadcrumbAccount, presets: s.breadcrumbPresets, history: s.breadcrumbHistory, data: s.breadcrumbData };
   const current = id => page === id ? 'aria-current="page"' : '';
   $('#app').innerHTML = `
     <aside class="sidebar">
@@ -231,7 +231,7 @@ function shell() {
         ${demo ? `<div class="demo-banner"><span>${icon('info')} ${s.demoBannerText}</span><button data-action="start">${s.demoBannerAction} ${icon('arrow')}</button></div>` : ''}
         <div id="page-content"></div>
       </main>
-      <footer class="main-footer"><span>GC Planner <span>·</span> ${s.footerTagline}</span><a href="#sources">${s.footerSourcesLink} ${icon('arrow')}</a></footer>
+      <footer class="main-footer"><span>GC Planner <span>·</span> ${s.footerTagline}</span></footer>
     </div>`;
 }
 const loadNoticeText = n => {
@@ -243,7 +243,7 @@ function saveStatusHtml() {
   const s = ui(), text = demo ? s.statusDemo : storageError ? s.statusUnsaved : s.statusSaved;
   return `${icon(storageError ? 'info' : 'check')}<span class="save-text">${text}</span>`;
 }
-const pageHtml = () => page === 'dashboard' ? dashboard() : page === 'account' ? accountPage.render() : page === 'presets' ? presetPage() : page === 'history' ? historyPage() : page === 'sources' ? sourcesPage() : dataPage();
+const pageHtml = () => page === 'dashboard' ? dashboard() : page === 'account' ? accountPage.render() : page === 'presets' ? presetPage() : page === 'history' ? historyPage() : dataPage();
 function render() {
   syncDocumentMeta();
   shell();
@@ -264,8 +264,6 @@ function refreshLive(hadError = !!storageError) {
   if (status) status.innerHTML = saveStatusHtml();
   if (chip) chip.innerHTML = profileChipHtml();
 }
-// The registry date follows the newest reviewed source instead of a fixed string.
-const lastReviewed = () => { const latest = sources.map(x => x.reviewed).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d ?? '')).sort().at(-1); return latest ? new Date(`${latest}T12:00:00`).toLocaleDateString(getLocale(), { dateStyle: 'long' }) : '—'; };
 const heading = (eyebrow, title, sub, actions = '') => `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${sub}</p></div><div class="heading-actions">${actions}</div></div>`;
 const sourceLinks = p => p.sourceIds.map(id => {
   const s = sources.find(s => s.id === id);
@@ -451,13 +449,6 @@ function waveChart(snaps) {
   const coords=points.map(sn=>({x:70+(Date.parse(sn.createdAt)-start)/Math.max(1,end-start)*850,y:180-(sn.profile.wave-min)/Math.max(1,max-min)*145,s:sn}));
   const line=coords.map(p=>`${p.x},${p.y}`).join(' ');
   return `<div class="chart"><svg viewBox="0 0 960 220" role="img" aria-label="${escape(s.chartAria(fmt(points[0].profile.wave), fmt(points.at(-1).profile.wave)))}"><defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#b8f178" stop-opacity=".2"/><stop offset="100%" stop-color="#b8f178" stop-opacity="0"/></linearGradient></defs>${[35,107,180].map((y,i)=>`<line x1="70" x2="920" y1="${y}" y2="${y}" stroke="#2b3631" stroke-dasharray="3 5"/><text x="0" y="${y+4}" fill="#97a59c" font-size="12">${fmt(max-(max-min)*i/2)}</text>`).join('')}<polygon points="70,190 ${line} 920,190" fill="url(#chart-fill)"/><polyline points="${line}" fill="none" stroke="#b8f178" stroke-width="3"/>${coords.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="#b8f178"><title>${escape(date(p.s.createdAt))}: ${fmt(p.s.profile.wave)}</title></circle>`).join('')}<text x="70" y="215" fill="#97a59c" font-size="12">${escape(new Date(start).toLocaleDateString(getLocale()))}</text><text x="920" y="215" text-anchor="end" fill="#97a59c" font-size="12">${escape(new Date(end).toLocaleDateString(getLocale()))}</text></svg></div>`;
-}
-function sourcesPage() {
-  const s = ui(), lang = getLang();
-  return heading(s.sourcesEyebrow, s.sourcesTitle, s.sourcesSub) +
-    `<section class="panel methodology"><h2>${s.methodHeading}</h2><div class="formula">Target level = ceil(current wave × target ratio)</div><p>${s.methodIntro}</p><div class="method-columns"><div><h3>${s.methodCol1Title}</h3><p>${s.methodCol1Body}</p></div><div><h3>${s.methodCol2Title}</h3><p>${s.methodCol2Body}</p></div><div><h3>${s.methodCol3Title}</h3><p>${s.methodCol3Body}</p></div><div><h3>${s.methodCol4Title}</h3><p>${s.methodCol4Body}</p></div></div></section>
-    <div class="section-heading"><h2>${s.sourceRegistryHeading}</h2><span class="muted">${s.sourceRegistryReviewed(lastReviewed())}</span></div><div class="sources-grid">${sources.map(raw => { const src = localizeSource(raw, lang); return `<article class="panel source-card"><span class="mini-tag">${escape(src.kind)}</span><h3><a href="${escape(src.url)}" target="_blank" rel="noopener noreferrer">${escape(src.title)} ↗</a></h3><div class="source-author">${escape(src.author)} · ${escape(src.published)}</div><p>${escape(src.summary)}</p><div class="source-limits">${icon('info')}<span>${escape(src.limitations)}</span></div></article>`; }).join('')}</div>
-    <section class="panel"><h2>${s.updatingRecsHeading}</h2><p class="muted">${s.updatingRecsBody}</p></section>`;
 }
 function dataPage() {
   const s = ui();
