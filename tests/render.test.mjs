@@ -9,13 +9,13 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
   const realSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...args)=>{const id=realSetTimeout(fn,ms,...args);timers.push(id);return id;};
   const element=()=>({innerHTML:'',open:false,textContent:'',classList:{add(){},remove(){},toggle(){}},showModal(){this.open=true;},close(){this.open=false;}});
   const nodes=Object.fromEntries(['#app','#page-content','#modal','#toast','.skip'].map(k=>[k,element()]));
-  globalThis.document={documentElement:{lang:'en'},title:'',querySelector:s=>s==='#admin-form'?{reportValidity:()=>true}:nodes[s]??null,querySelectorAll:()=>[],addEventListener:(type,f)=>(handlers[type]??=[]).push(f)};
+  globalThis.document={documentElement:{lang:'en'},title:'',querySelector:s=>nodes[s]??null,querySelectorAll:()=>[],addEventListener:(type,f)=>(handlers[type]??=[]).push(f)};
   globalThis.window={addEventListener:(type,f)=>windowHandlers[type]=f,scrollTo(){},navigator:{locks:{request:async(_name,_options,callback)=>callback()}}};
   globalThis.location={hash:''};globalThis.confirm=()=>true;
   globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
   globalThis.fetch=async url=>({ok:true,json:async()=>JSON.parse(await readFile(new URL(`../dist/${url.replace('./','')}`,import.meta.url),'utf8'))});
   const tick=()=>new Promise(r=>setTimeout(r,10));
-  const click=async dataset=>{const button={dataset};for(const f of handlers.click??[])f({target:{closest:s=>s.includes('data-admin-action')?(dataset.adminAction?button:null):dataset.adminAction?null:button},preventDefault(){}});await tick();};
+  const click=async dataset=>{const button={dataset};for(const f of handlers.click??[])f({target:{closest:()=>button},preventDefault(){}});await tick();};
   const route=async page=>{globalThis.location.hash=`#${page}`;windowHandlers.hashchange();await tick();};
   try{
     await import('../dist/app.js');
@@ -27,9 +27,10 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     const navigation=nodes['#app'].innerHTML.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)[1];
     for(const id of ['dashboard','account','presets','history'])assert.match(navigation,new RegExp(`href="#${id}"`));
     // Reference pages live in the settings menu, not in the main navigation.
-    assert.doesNotMatch(navigation,/href="#(data|admin|sources)"/);
+    assert.doesNotMatch(navigation,/href="#(data|sources)"/);
     const menu=nodes['#app'].innerHTML.match(/<details class="menu">([\s\S]*?)<\/details>/)[1];
-    for(const id of ['sources','data','admin'])assert.match(menu,new RegExp(`href="#${id}"`));
+    for(const id of ['sources','data'])assert.match(menu,new RegExp(`href="#${id}"`));
+    assert.doesNotMatch(nodes['#app'].innerHTML,/admin/i);
     assert.match(nodes['#page-content'].innerHTML,/CASTLE LEVEL/);assert.match(nodes['#page-content'].innerHTML,/TOWN ARCHERS/);
     assert.doesNotMatch(nodes['#page-content'].innerHTML,/id="dh-select"/);
 
@@ -299,20 +300,13 @@ test('app renders all routes in English by default, switches to Ukrainian, and u
     await click({action:'close-modal'});
     await route('dashboard');
     assert.match(nodes['#page-content'].innerHTML,/data-action="open-equipment" data-id="archer"/);
-    for(const page of ['history','sources','data','admin']){await route(page);assert(nodes['#page-content'].innerHTML.length>100);if(page==='data'){assert.match(nodes['#app'].innerHTML,/href="#data"[^>]*aria-current="page"/);assert.match(nodes['#page-content'].innerHTML,/id="import-file"/);assert.match(nodes['#page-content'].innerHTML,/data-action="export"/);}}
-    assert.match(nodes['#page-content'].innerHTML,/Catalog Reference Admin/);
-    await click({adminAction:'section',section:'promotions'});
-    assert.match(nodes['#page-content'].innerHTML,/<option value="worm"/);
-    for(const f of handlers.change??[])await f({target:{id:'admin-hero',value:'worm'}});
-    assert.match(nodes['#page-content'].innerHTML,/value="Death Worm II"/);
-    await click({adminAction:'section',section:'units'});
-    for(const f of handlers.input)f({target:{dataset:{adminPath:'units.2.name'},type:'text',value:'Custom Thor'}});
-    await click({adminAction:'save'});
+    for(const page of ['history','sources','data']){await route(page);assert(nodes['#page-content'].innerHTML.length>100);if(page==='data'){assert.match(nodes['#app'].innerHTML,/href="#data"[^>]*aria-current="page"/);assert.match(nodes['#page-content'].innerHTML,/id="import-file"/);assert.match(nodes['#page-content'].innerHTML,/data-action="export"/);}}
+    await route('admin');assert.match(nodes['#page-content'].innerHTML,/id="import-file"/); // the retired route is ignored
     const persisted=JSON.parse(storage.get('gc-planner:v1'));
-    assert.equal(persisted.schemaVersion,2);assert.equal(persisted.catalog.units[2].name,'Custom Thor');
+    assert.equal(persisted.schemaVersion,2);
     assert.equal(Object.hasOwn(persisted.profile,'dh'),false);
     assert.equal(Object.hasOwn(persisted.catalog,'dhModes'),false);
-    await route('dashboard');assert.match(nodes['#page-content'].innerHTML,/Custom Thor/);
+    await route('dashboard');assert.match(nodes['#page-content'].innerHTML,/Thor/);
 
     // An older save arriving from another tab must also export without global DH.
     persisted.profile.dh=0;
@@ -430,7 +424,7 @@ test('startup cleans global DH from an existing browser save before exporting',a
     assert.equal(cleaned.profile.levels.mirror,99);
     assert.equal(Object.hasOwn(cleaned.catalog,'dhModes'),false);
     const button={dataset:{action:'export'}};
-    for(const handler of handlers.click)handler({target:{closest:s=>s.includes('data-admin-action')?null:button},preventDefault(){}});
+    for(const handler of handlers.click)handler({target:{closest:()=>button},preventDefault(){}});
     const exported=await download;
     assert.deepEqual(exported,cleaned);
     assert.equal(exported.profile.levels['devil-horn'],2);

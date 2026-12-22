@@ -6,7 +6,7 @@ const CACHE = 'gc-planner-v0.3.0';
 const PRECACHE = [
   './', './index.html', './style.css', './favicon.svg', './manifest.webmanifest',
   './app.js', './core.js', './catalog.js', './economy.js', './i18n.js', './ids.js', './migrations.js', './backups.js', './save-store.js',
-  './admin.js', './account-ui.js', './picker-ui.js', './onboarding-ui.js', './build-share.js',
+  './account-ui.js', './picker-ui.js', './onboarding-ui.js', './build-share.js',
   './equipment.js', './equipment-ui.js', './runes.js', './orbs.js', './orbs-ui.js',
   './data/catalog.json', './data/presets.json', './data/sources.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'

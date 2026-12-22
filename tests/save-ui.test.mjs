@@ -19,7 +19,7 @@ async function withApp(raw,run,{locks={request:async(_name,_options,callback)=>c
   const nodes=Object.fromEntries(['#app','#page-content','#modal','#toast','.skip','#confirm-import'].map(k=>[k,element()]));
   let download;
   globalThis.document={documentElement:{lang:'en'},title:'',
-    querySelector:s=>s==='#admin-form'?{reportValidity:()=>true}:nodes[s]??null,
+    querySelector:s=>nodes[s]??null,
     querySelectorAll:()=>[],addEventListener:(type,handler)=>(handlers[type]??=[]).push(handler),
     createElement:()=>({click(){download=saved.fetch(this.href).then(r=>r.json());}})};
   globalThis.window={addEventListener:(type,handler)=>windowHandlers[type]=handler,scrollTo(){},navigator:{locks}};
@@ -27,7 +27,7 @@ async function withApp(raw,run,{locks={request:async(_name,_options,callback)=>c
   globalThis.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
   globalThis.fetch=async url=>({ok:true,json:async()=>JSON.parse(await readFile(new URL(`../dist/${url.replace('./','')}`,import.meta.url),'utf8'))});
   const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
-  const click=async dataset=>{const button={dataset};for(const handler of handlers.click??[])handler({target:{closest:selector=>selector.includes('data-admin-action')?(dataset.adminAction?button:null):dataset.adminAction?null:button},preventDefault(){}});await tick();};
+  const click=async dataset=>{const button={dataset};for(const handler of handlers.click??[])handler({target:{closest:()=>button},preventDefault(){}});await tick();};
   const editAccount=async(account,value,id)=>{for(const handler of handlers.change??[])await handler({target:{dataset:{account,id},value:String(value)}});};
   const submitProfile=async(name,wave,levels={})=>{
     await editAccount('name',name);await editAccount('wave',wave);
@@ -104,18 +104,6 @@ test('large backup passes the actual file input handler and restores all snapsho
     for(const handler of handlers.change)await handler({target:{id:'import-file',dataset:{},files:[{size:new Blob([raw]).size,text:async()=>raw}],value:'large.json'}});
     assert.equal(typeof nodes['#confirm-import'].onclick,'function');await nodes['#confirm-import'].onclick();
     assert.equal((await exportData()).snapshots.length,100);
-  });
-});
-
-test('failed admin save retains its draft and cannot overwrite another tab',async()=>{
-  await withApp(serializeBackup(fresh()),async({storage,nodes,handlers,click,route,exportData})=>{
-    await route('admin');
-    for(const handler of handlers.input)handler({target:{dataset:{adminPath:'units.2.name'},type:'text',value:'Local Thor'}});
-    const remote=fresh();remote.profile.name='Remote owner';const raw=serializeBackup(remote);storage.set(SAVE_KEY,raw);
-    await click({adminAction:'save'});
-    assert.equal(storage.get(SAVE_KEY),raw);
-    assert.match(nodes['#page-content'].innerHTML,/Local Thor/);
-    assert.equal((await exportData()).catalog.units[2].name,'Local Thor');
   });
 });
 

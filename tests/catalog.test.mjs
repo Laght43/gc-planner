@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { validateCatalog, supportsPromotion, supportsRole, supportsLevel, slotUsage, migrateV1 } from '../dist/catalog.js';
 import { validatePreset, validateProfile, validateState, analyze, sortUpgrades, initialState, clone } from '../dist/core.js';
-import { createAdmin } from '../dist/admin.js';
 import { getLang, setLang, localizeCatalogData } from '../dist/i18n.js';
 const catalog=JSON.parse(await readFile(new URL('../dist/data/catalog.json',import.meta.url),'utf8'));
 const {presets}=JSON.parse(await readFile(new URL('../dist/data/presets.json',import.meta.url),'utf8'));
@@ -100,25 +99,6 @@ test('migration preserves levels, resolves branch identity and reports conflicts
   assert.equal(migrated.profile.levels.archer,4000);assert.equal(migrated.profile.promotions.archer,'dark-lightning-archer');assert(!('thor' in migrated.profile.promotions));
   assert.equal(migrated.customPresets[0].variants.general.length,1);assert(migrated.migrationNotes.length>=2);
   assert.equal(old.schemaVersion,1);assert.equal(old.profile.levels['dark-lightning-archer'],3000);
-});
-test('admin edits are drafts, exportable, and cannot commit broken references',async()=>{
-  const previousDocument=globalThis.document;
-  globalThis.document={querySelectorAll:()=>[],querySelector:selector=>selector==='#admin-form'?{reportValidity:()=>true}:null};
-  try{
-    let current=clone(catalog),saved=0;
-    const admin=createAdmin({getCatalog:()=>current,onSave:async next=>{validateState(initialState(next),presets);current=next;saved++;},escape:String,icon:()=>'',download:()=>{},toast:()=>{}});
-    assert.match(admin.render(),/Catalog Reference Admin/);
-    setLang('uk');
-    admin.syncLang();
-    assert.match(admin.render(),/Адмінпанель довідників/);
-    setLang('en');
-    admin.syncLang();
-    admin.input({target:{dataset:{adminPath:'units.0.name'},type:'text',value:'My Town Archers'}});
-    assert.equal(current.units[0].name,'Town Archers');assert(admin.hasChanges());
-    await admin.click({dataset:{adminAction:'save'}});assert.equal(saved,1);assert.equal(current.units[0].name,'My Town Archers');assert(!admin.hasChanges());
-    admin.input({target:{dataset:{adminPath:'units.2.kind'},type:'text',value:'missing-category'}});
-    await assert.rejects(()=>admin.click({dataset:{adminAction:'save'}}));assert.equal(saved,1);assert.equal(current.units[2].kind,'leader');
-  }finally{setLang('en');globalThis.document=previousDocument;}
 });
 test('catalog excludes standalone promotion duplicate (death-worm), keeps ice-sorceress hero and handles migration',()=>{
   assert.equal(catalog.units.some(u => u.id === 'death-worm'), false);

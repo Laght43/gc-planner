@@ -8,7 +8,6 @@ import { createOnboarding } from './onboarding-ui.js';
 import { exportBuild, importBuild, encodeBuildLink, decodeBuildLink, buildFromAccount, BUILD_LINK_PREFIX } from './build-share.js';
 
 import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, supportsLevel, slotUsage, validateDeck, minLevel, levelLimit } from './catalog.js';
-import { createAdmin } from './admin.js';
 import { getLang, setLang, getLocale, ui, LANG_STORAGE_KEY, SUPPORTED_LANGS, localizeCatalogData, localizeSource, STRINGS } from './i18n.js';
 import { supportsEquipment } from './equipment.js';
 import { applyOrbDraft } from './orbs.js';
@@ -75,7 +74,7 @@ const icons = {
 };
 // Routes shown in the main navigation and those tucked into the settings menu.
 const MAIN_ROUTES = ['dashboard', 'account', 'presets', 'history'];
-const SETTINGS_ROUTES = ['sources', 'data', 'admin'];
+const SETTINGS_ROUTES = ['sources', 'data'];
 const ROUTES = [...MAIN_ROUTES, ...SETTINGS_ROUTES];
 // Equipment used to be its own page; old links land on the account, where gear is now edited.
 const LEGACY_ROUTES = { equipment: 'account' };
@@ -91,7 +90,7 @@ const saveStore = createSaveStore({
 let backupPending = false, saveConflict = false, saveInProgress = false;
 // Inline account edits are written in the background: `quietSave` is the running chain, `quietAgain` asks it for one more pass.
 let quietSave = null, quietAgain = false, quietAfterSave = false, dialogTitle = '', pendingBuild = null;
-let builtins, units, sources, state, catalog, defaultCatalog, admin, demo = false, page = 'dashboard', view = 'cards', filter = 'all', sort = 'relative';
+let builtins, units, sources, state, catalog, defaultCatalog, demo = false, page = 'dashboard', view = 'cards', filter = 'all', sort = 'relative';
 let storageError = '', corrupt = null, draft = null, draftKey = 'general', editorCategory = 'all', dragIndex = null, compareA = '', compareB = '', toastTimer;
 const equipmentEditor = createEquipmentEditor({
   getCatalog: () => catalog,
@@ -156,7 +155,6 @@ function switchLanguage(nextLang) {
   if (state?.profile && [STRINGS.en.defaultProfileName, STRINGS.uk.defaultProfileName].includes(state.profile.name)) {
     state.profile.name = ui(nextLang).defaultProfileName;
   }
-  admin?.syncLang?.();
   syncDocumentMeta();
   render();
   if (equipmentEditor.isOpen()) showEquipment();
@@ -205,8 +203,8 @@ function persistQuiet() {
 function shell() {
   const s = ui(), lang = getLang();
   const navMeta = { dashboard: ['grid', s.navDashboard], account: ['user', s.navAccount], presets: ['sliders', s.navPresets], history: ['clock', s.navHistory],
-    sources: ['book', s.navSources], data: ['download', s.navData], admin: ['sliders', s.navAdmin] };
-  const titles = { dashboard: s.breadcrumbDashboard, account: s.breadcrumbAccount, presets: s.breadcrumbPresets, history: s.breadcrumbHistory, sources: s.breadcrumbSources, data: s.breadcrumbData, admin: s.breadcrumbAdmin };
+    sources: ['book', s.navSources], data: ['download', s.navData] };
+  const titles = { dashboard: s.breadcrumbDashboard, account: s.breadcrumbAccount, presets: s.breadcrumbPresets, history: s.breadcrumbHistory, sources: s.breadcrumbSources, data: s.breadcrumbData };
   const current = id => page === id ? 'aria-current="page"' : '';
   $('#app').innerHTML = `
     <aside class="sidebar">
@@ -230,7 +228,7 @@ function shell() {
       </header>
       <main id="main" tabindex="-1">
         ${storageError ? `<div class="notice danger">${icon('info')}<span>${escape(storageError)} <a href="#data">${s.goToData}</a>${saveConflict ? `<div><button class="button secondary" data-action="export">${s.btnExportLocal}</button><button class="button secondary" data-action="load-latest">${s.btnLoadLatest}</button></div>` : ''}</span></div>` : ''}
-        ${demo && page !== 'admin' ? `<div class="demo-banner"><span>${icon('info')} ${s.demoBannerText}</span><button data-action="start">${s.demoBannerAction} ${icon('arrow')}</button></div>` : ''}
+        ${demo ? `<div class="demo-banner"><span>${icon('info')} ${s.demoBannerText}</span><button data-action="start">${s.demoBannerAction} ${icon('arrow')}</button></div>` : ''}
         <div id="page-content"></div>
       </main>
       <footer class="main-footer"><span>GC Planner <span>·</span> ${s.footerTagline}</span><a href="#sources">${s.footerSourcesLink} ${icon('arrow')}</a></footer>
@@ -241,7 +239,7 @@ function saveStatusHtml() {
   const s = ui(), text = demo ? s.statusDemo : storageError ? s.statusUnsaved : s.statusSaved;
   return `${icon(storageError ? 'info' : 'check')}<span class="save-text">${text}</span>`;
 }
-const pageHtml = () => page === 'dashboard' ? dashboard() : page === 'account' ? accountPage.render() : page === 'presets' ? presetPage() : page === 'history' ? historyPage() : page === 'sources' ? sourcesPage() : page === 'admin' ? admin.render() : dataPage();
+const pageHtml = () => page === 'dashboard' ? dashboard() : page === 'account' ? accountPage.render() : page === 'presets' ? presetPage() : page === 'history' ? historyPage() : page === 'sources' ? sourcesPage() : dataPage();
 function render() {
   syncDocumentMeta();
   shell();
@@ -466,7 +464,7 @@ function dataPage() {
     ${corrupt !== null ? `<section class="panel"><h2>${s.corruptHeading}</h2><p>${s.corruptBody}</p><button class="button secondary" data-action="export-corrupt">${s.btnDownloadOriginal}</button><button class="button secondary" data-action="clear-corrupt">${s.btnStartFreshSave}</button></section>` : ''}
     <section class="panel"><h2>${s.previousBackupHeading}</h2><p>${s.previousBackupBody}</p><button class="button secondary" data-action="export-previous">${s.btnDownloadPrevious}</button></section>
     ${state.migrationNotes?.length ? `<section class="panel"><h2>${s.migrationReportHeading}</h2><ul>${state.migrationNotes.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><button class="button secondary" data-action="export-legacy">${s.btnDownloadV1}</button></section>` : ''}
-    <section class="panel"><h2>${s.catalogConfigHeading}</h2><p>${s.catalogConfigBody}</p><p class="muted">${s.catalogConfigSub}</p><button class="button secondary" data-action="demo">${icon('target')} ${demo ? s.btnExitDemo : s.btnViewDemo}</button></section>`;
+    <section class="panel"><h2>${s.catalogConfigHeading}</h2><p>${s.catalogConfigBody}</p><button class="button secondary" data-action="demo">${icon('target')} ${demo ? s.btnExitDemo : s.btnViewDemo}</button></section>`;
 }
 function showDialog(title, body, wide = false) {
   const modal=$('#modal'); modal.classList.toggle('wide-dialog',!!wide); modal.classList.toggle('xl-dialog',wide==='xl'); dialogTitle = title;
@@ -640,7 +638,6 @@ async function action(name, button) {
     if (equipmentEditor.action(name, button)) showEquipment();
     return;
   }
-  if(name==='go-admin') {closeDialog();location.hash='admin';return;}
   if(name==='export-previous'){const raw=localStorage.getItem(KEY+':backup-before-change');if(raw)download(raw,'gc-planner-before-change.json');else toast(s.toastNoPreviousBackup);return;}
   if(name==='load-latest') {
     if(!confirm(s.confirmLoadLatest)) return;
@@ -649,7 +646,7 @@ async function action(name, button) {
     backupPending=raw!==null && JSON.stringify(JSON.parse(raw))!==JSON.stringify(loaded);
     localizeCatalogData(loaded.catalog,getLang());
     state=loaded;catalog=state.catalog;units=catalog.units;saveStore.accept(raw);
-    corrupt=null;storageError='';saveConflict=false;demo=raw===null;draft=null;admin.discard();equipmentEditor.discard();
+    corrupt=null;storageError='';saveConflict=false;demo=raw===null;draft=null;equipmentEditor.discard();
     $('#modal').close();render();return;
   }
   if(name==='export-legacy'){const raw=localStorage.getItem(KEY+':backup-v1');if(raw)download(raw,'gc-planner-original-v1.json');else toast(s.toastNoV1Backup);return;}
@@ -793,9 +790,7 @@ document.addEventListener('input',event=>{
     const ratioInput=row.querySelector('[data-field="value"]'),levelInput=row.querySelector('[data-ratio-level]');
     if(levelInput&&event.target===ratioInput)levelInput.value=Number(ratioInput.value)>0?ratioTarget(wave,Number(ratioInput.value)):'';
     else if(ratioInput&&event.target===levelInput)ratioInput.value=ratioForLevel(Number(levelInput.value),wave)??'';
-    return;
   }
-  if(page==='admin')admin.input(event);
 });
 // Enter commits an account field and moves on, like filling a column in a sheet.
 document.addEventListener('keydown',event=>{
@@ -807,8 +802,6 @@ document.addEventListener('keydown',event=>{
 document.addEventListener('click',event=>{
   for(const open of document.querySelectorAll('details.menu[open]'))if(!open.contains(event.target))open.removeAttribute('open');
   if(saveInProgress){event.preventDefault();toast(ui().toastSaveInProgress);return;}
-  const adminButton=event.target.closest('[data-admin-action]');if(adminButton){event.preventDefault();if(saveInProgress){toast(ui().toastSaveInProgress);return;}admin.click(adminButton).then(changed=>{if(changed)render();}).catch(err=>{render();toast(err.message);});return;}
-
   const button=event.target.closest('[data-action],[data-view],[data-filter],[data-editor-category],[data-lang],[data-pick],[data-pick-category]');
   if(!button)return;
   if(button.dataset.pick){picker.toggle(button.dataset.pick,button);return;}
@@ -820,7 +813,7 @@ document.addEventListener('click',event=>{
   if(button.dataset.editorCategory){captureDraft();editorCategory=button.dataset.editorCategory;render();}
 });
 document.addEventListener('submit',async event=>{
-  event.preventDefault();const f=event.target;if(f.id==='admin-form')return;
+  event.preventDefault();const f=event.target;
   if(saveInProgress){toast(ui().toastSaveInProgress);return;}
   if (f.id === 'equipment-form') {
     if (demo) { startDialog(); return; }
@@ -848,7 +841,6 @@ document.addEventListener('change',async event=>{
   try{
     if(el.dataset?.account){await accountChange(el);return;}
     if (equipmentEditor.isOpen() && equipmentEditor.change(event)) { showEquipment(); return; }
-    if(page==='admin'){if(await admin.change(event))render();return;}
     if(el.id==='preset-select'){if(saveInProgress){render();return;}state.activePreset=el.value;await persist();render();}
     if(el.id==='sort-select'){sort=el.value;refreshLive();}
     if(el.id==='build-import'){
@@ -870,7 +862,7 @@ document.addEventListener('change',async event=>{
       const file=el.files[0];if(!file)return;checkBackupSize(file.size);
       const imported=prepareState(parseBackup(await file.text()),defaultCatalog,builtins);
       showDialog(s.restoreDialogTitle,`<p>${s.restoreDialogMeta(escape(imported.profile.name), fmt(imported.profile.wave), imported.snapshots.length, imported.customPresets.length)}</p><p class="muted">${s.restoreDialogHint}</p><div class="dialog-actions"><button class="button secondary" data-action="export">${s.btnSaveCurrentCopy}</button><button class="button primary" id="confirm-import">${s.btnRestore}</button></div>`);
-      $('#confirm-import').onclick=async()=>{if(saveInProgress)return;backupPending=true;state=clone(imported);localizeCatalogData(state.catalog,getLang());catalog=state.catalog;units=catalog.units;admin.discard();equipmentEditor.discard();demo=false;draft=null;const saved=await persist(state,{allowRecovery:true});if(saved)corrupt=null;$('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);};
+      $('#confirm-import').onclick=async()=>{if(saveInProgress)return;backupPending=true;state=clone(imported);localizeCatalogData(state.catalog,getLang());catalog=state.catalog;units=catalog.units;equipmentEditor.discard();demo=false;draft=null;const saved=await persist(state,{allowRecovery:true});if(saved)corrupt=null;$('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);};
       el.value='';
     }
   }catch(err){toast(err.message);if(el.id==='import-file')el.value='';}
@@ -892,11 +884,10 @@ window.addEventListener('hashchange',()=>{
   const next=location.hash.slice(1);
   if(legacyRoute(next)){location.hash=legacyRoute(next);return;}
   if(!ROUTES.includes(next)||next===page)return;
-  if(page==='admin'&&admin.hasChanges()&&next!=='admin'){if(!confirm(ui().confirmLeaveAdmin)){location.hash='admin';return;}admin.discard();}
   if(page==='presets'&&draft&&next!=='presets'){if(!confirm(ui().confirmLeaveEditor)){location.hash='presets';return;}draft=null;}
   page=next;render();window.scrollTo(0,0);
 });
-window.addEventListener('beforeunload',e=>{if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||storageError||saveInProgress||quietSave){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(draft||equipmentEditor.hasChanges()||storageError||saveInProgress||quietSave){e.preventDefault();e.returnValue='';}});
 // Events are hints: read the actual latest value instead of adopting a queued,
 // potentially obsolete event. Dirty editors and failed writes keep their state.
 window.addEventListener('storage',e=>{
@@ -904,7 +895,7 @@ window.addEventListener('storage',e=>{
   if(e.key!==KEY&&e.key!==null)return;
   const s = ui();
   if(saveInProgress||quietSave){saveConflict=true;storageError=s.saveConflictBody;toast(storageError);return;}
-  if(draft||admin?.hasChanges()||equipmentEditor.hasChanges()||$('#modal').open||storageError){
+  if(draft||equipmentEditor.hasChanges()||$('#modal').open||storageError){
     if(draft)captureDraft();
     if(equipmentEditor.isOpen())equipmentEditor.capture();
     saveConflict=true;storageError=s.saveConflictBody;toast(storageError);render();return;
@@ -916,7 +907,7 @@ window.addEventListener('storage',e=>{
     backupPending=JSON.stringify(JSON.parse(raw))!==JSON.stringify(loaded);
     localizeCatalogData(loaded.catalog,getLang());state=loaded;saveStore.accept(raw);
     catalog=state.catalog;units=catalog.units;demo=false;
-    admin.discard();equipmentEditor.discard();render();toast(s.toastTabSynced);
+    equipmentEditor.discard();render();toast(s.toastTabSynced);
   } catch {saveConflict=true;storageError=s.saveConflictBody;render();toast(s.toastTabIncompatible);}
 });
 async function init(){
@@ -937,10 +928,6 @@ async function init(){
   sources=s;
   builtins.forEach(p=>validatePreset(p,catalog));
   state=initialState(catalog);
-  admin=createAdmin({getCatalog:()=>catalog,escape,icon,download,toast,onSave:async c=>{
-    const candidate={...state,catalog:c};
-    if(!await persist(candidate))throw new Error(storageError);
-  }});
   try {
     const raw=saveStore.current();saveStore.accept(raw);
     if(raw!==null) {

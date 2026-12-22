@@ -30,7 +30,7 @@ export async function withApp(raw, run, { hash = '#dashboard' } = {}) {
     save: () => JSON.parse(storage.get(SAVE_KEY)),
     async click(dataset) {
       const button = { dataset };
-      for (const handler of handlers.click ?? []) handler({ target: { closest: selector => selector.includes('data-admin-action') ? null : button }, preventDefault() {} });
+      for (const handler of handlers.click ?? []) handler({ target: { closest: () => button }, preventDefault() {} });
       await tick();
     },
     async submit(id, fields = {}, dataset = {}) {
