@@ -38,6 +38,19 @@ test('a build derived from the account starts fully on target and invents no num
   for (const id of ['thor', 'zeus', 'archer', 'castle', 'town-archers']) assert.equal(rows.find(r => r.unitId === id).deficit, 0, id);
 });
 
+test('Devil Horn keeps its current level, so an otherwise maxed account is at 100%', () => {
+  const profile = account();
+  profile.levels = { 'town-archers': 11200, castle: 6900, thor: 5100, 'devil-horn': 1, mirror: 99, 'power-glove': 10, 'altar-of-tree': 11 };
+  const build = () => buildFromAccount(profile, catalog, options).preset;
+  const dh = () => { const e = build().variants.general.find(e => e.unitId === 'devil-horn'); return [e.mode, e.value]; };
+  assert.deepEqual(dh(), ['fixed', 1]);
+  assert.equal(analyze(build(), profile, null, catalog).readiness, 100);
+  profile.levels['devil-horn'] = 4; assert.deepEqual(dh(), ['fixed', 4]);
+  profile.levels['devil-horn'] = 9; assert.deepEqual(dh(), ['fixed', 5]); // a stored level above the cap still gives a valid build
+  profile.levels['devil-horn'] = null; assert.deepEqual(dh(), ['none', null]);
+  assert.equal(analyze(build(), profile, null, catalog).readiness, 100);
+});
+
 test('account builds respect slot limits and keep the highest levels', () => {
   const profile = account();
   const leaders = catalog.units.filter(u => u.kind === 'leader');

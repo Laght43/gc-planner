@@ -73,6 +73,7 @@ const GOLD_SCALING_KINDS = ['hero', 'leader', 'tower', 'castle', 'army'];
 /**
  * A starting build derived from the account itself, so no number is invented:
  * gold units keep their current level-to-wave ratio, small fixed caps aim at the cap,
+ * Devil Horn stays where it is (a higher one makes the game harder, so it is the player's choice),
  * everything else is listed without a target. Slot limits keep the highest levels.
  */
 export function buildFromAccount(profile, catalog, { id, name, today }) {
@@ -82,6 +83,7 @@ export function buildFromAccount(profile, catalog, { id, name, today }) {
   const target = unit => {
     const level = profile.levels[unit.id] ?? null;
     if (!supportsLevel(unit)) return [noTarget, null];
+    if (unit.id === 'devil-horn') return level > 0 && hasMode('fixed') ? ['fixed', Math.min(level, unit.maxLevel ?? level)] : [noTarget, null];
     const capped = unit.maxLevel !== null && unit.maxLevel !== undefined;
     if (capped && unit.maxLevel <= 120) return hasMode('fixed') ? ['fixed', unit.maxLevel] : [noTarget, null];
     if (!capped && unit.currencyId === 'gold' && GOLD_SCALING_KINDS.includes(unit.kind) && hasMode('ratio')) {
