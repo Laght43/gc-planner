@@ -37,3 +37,31 @@ test('the manifest is linked and every icon it names exists', async () => {
   assert.match(html, /<link rel="apple-touch-icon" href="\.\/icons\/apple-touch-icon\.png">/);
   assert.doesNotMatch(html + await read('app.js'), /(?:src|href)="\/(?!\/)/); // no root-absolute URLs
 });
+
+// Runs sw.js with a scripted network and an in-memory cache.
+async function worker(network) {
+  const listeners = {}, stored = new Map(), added = [], fetched = [];
+  const absolute = request => new URL(request.url ?? request, 'https://planner.example/gc/').href.replace(/[?#].*$/, '');
+  const cache = { addAll: async list => { added.push(...list); }, put: async (request, response) => { stored.set(absolute(request), response); } };
+  const scope = { location: { origin: 'https://planner.example' }, clients: { claim: async () => {} }, skipWaiting: async () => {}, addEventListener: (type, handler) => { listeners[type] = handler; } };
+  const caches = { open: async () => cache, keys: async () => [], delete: async () => true, match: async request => stored.get(absolute(request)) };
+  const FakeRequest = class { constructor(url, init) { Object.assign(this, { url }, init); } };
+  const fetch = async (request, init) => { fetched.push({ url: request.url, cache: init?.cache }); return network(request); };
+  new Function('self', 'caches', 'fetch', 'Request', await read('sw.js'))(scope, caches, fetch, FakeRequest);
+  const run = async (type, event = {}) => { let result; listeners[type]({ ...event, waitUntil: p => { result = p; }, respondWith: p => { result = p; } }); const value = await result; await new Promise(r => setImmediate(r)); return value; };
+  return { stored, added, fetched, install: () => run('install'), get: (path, mode = 'cors') => run('fetch', { request: { method: 'GET', mode, url: 'https://planner.example/gc/' + path } }) };
+}
+
+test('the worker checks every file with the server and still opens the app offline', async () => {
+  let online = true;
+  const sw = await worker(async request => { if (!online) throw new TypeError('offline'); return { ok: true, body: request.url, clone() { return this; } }; });
+  await sw.install();
+  assert.equal(sw.added.length > 20, true); assert.equal(sw.added.every(request => request.cache === 'reload'), true);
+  await sw.get('', 'navigate'); await sw.get('index.html'); await sw.get('economy.js');
+  assert.deepEqual(sw.fetched.map(f => f.cache), ['no-cache', 'no-cache', 'no-cache']);
+  online = false;
+  assert.equal((await sw.get('economy.js')).body, 'https://planner.example/gc/economy.js');
+  assert.equal((await sw.get('?source=pwa', 'navigate')).body, 'https://planner.example/gc/');
+  sw.stored.set('https://planner.example/gc/index.html', { body: 'shell' });
+  assert.equal((await sw.get('some/old/address', 'navigate')).body, 'shell');
+});

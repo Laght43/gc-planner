@@ -23,7 +23,7 @@ export async function withApp(raw, run, { hash = '#dashboard', navigator = {} } 
     querySelector: selector => nodes[selector] ?? null, querySelectorAll: () => [],
     addEventListener: (type, handler) => (handlers[type] ??= []).push(handler),
     createElement: () => ({ click() { download = saved.fetch(this.href).then(r => r.text()); } }) };
-  globalThis.window = { addEventListener: (type, handler) => { windowHandlers[type] = handler; }, scrollTo() {}, navigator: { locks: { request: async (_name, _options, callback) => callback() }, ...navigator } };
+  globalThis.window = { addEventListener: (type, handler) => { windowHandlers[type] = handler; }, removeEventListener: type => { delete windowHandlers[type]; }, scrollTo() {}, navigator: { locks: { request: async (_name, _options, callback) => callback() }, ...navigator } };
   globalThis.location = { hash, origin: 'https://planner.example', pathname: '/gc/' };
   globalThis.confirm = () => true;
   globalThis.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };

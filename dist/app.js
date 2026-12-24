@@ -981,8 +981,13 @@ async function init(){
   $('#modal').addEventListener?.('cancel',e=>{if(!confirmCloseEquipment())e.preventDefault();});
   $('#modal').addEventListener?.('close',()=>{if(!$('#modal').open)dialogClosed();});
   render();
+  boot?.started();
   if(corrupt===null)handleBuildLink();
   // Offline support needs a secure context (HTTPS or localhost); plain-HTTP LAN previews simply skip it.
   if(window.isSecureContext&&window.navigator?.serviceWorker)window.navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
-init().catch(err=>{$('#app').innerHTML=`<div class="loading"><strong>${escape(ui().loadFailedTitle)}</strong><span>${escape(err.message)}</span><p>${escape(ui().loadFailedHint)}</p></div>`;});
+init().catch(err=>{
+  console.error(err);
+  if(boot){boot.fail();return;}
+  $('#app').innerHTML=`<div class="loading"><strong>${escape(ui().loadFailedTitle)}</strong><span>${escape(err.message)}</span><p>${escape(ui().loadFailedHint)}</p></div>`;
+});
