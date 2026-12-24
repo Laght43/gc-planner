@@ -6,6 +6,7 @@ import { withApp } from './helpers/app-harness.mjs';
 import { initialState, clone } from '../dist/core.js';
 import { serializeBackup } from '../dist/backups.js';
 import { rangeGoldCost } from '../dist/economy.js';
+import { encodeBuildLink } from '../dist/build-share.js';
 
 const catalog = JSON.parse(await readFile(new URL('../dist/data/catalog.json', import.meta.url), 'utf8'));
 const account = () => {
@@ -150,6 +151,52 @@ test('a build travels by link and by file, and is confirmed before it is added',
     await app.change({ id: 'build-import', files: [{ size: 5e6, text: async () => file }] });
     assert.match(app.toast(), /too large/); assert.equal(app.save().customPresets.length, 2);
   });
+});
+
+const buildLink = (entries, name = 'Shared') => encodeBuildLink({ name, description: '', variants: { general: entries.map(([unitId, mode, value]) => ({ unitId, mode, value, roleId: 'core-dps', promotionId: null, notes: '' })) } });
+
+test('a newcomer with a build link keeps the build and goes through a wizard that already knows its units', async () => {
+  const link = buildLink([['thor', 'ratio', 0.05], ['zeus', 'ratio', 0.03], ['castle', 'ratio', 0.06], ['spring-water', 'none', null]]);
+  const banner = /class="demo-banner"[\s\S]*?data-action="start"/;
+  await withApp(null, async app => {
+    await app.click({ action: 'import-build-confirm' });
+    const { id } = app.save().customPresets[0];
+    assert.equal(app.save().activePreset, id);
+    assert.match(app.modal(), /step 1 of 3/);
+    // Closing the wizard keeps the build and leaves a way back in.
+    await app.click({ action: 'close-modal' });
+    assert.equal(app.nodes['#modal'].open, false);
+    assert.equal(app.save().customPresets.length, 1);
+    assert.match(app.page(), banner); assert.match(app.page(), /profile is still empty/);
+    await app.click({ action: 'start' });
+    await app.submit('wizard-form', { name: 'Newcomer', wave: '100000' });
+    assert.deepEqual([...app.modal().matchAll(/data-pick="([^"]+)" aria-pressed="true"/g)].map(m => m[1]).sort(), ['thor', 'zeus']);
+    await app.click({ pick: 'zeus' }); // not owned after all
+    await app.click({ action: 'picker-confirm' });
+    assert.match(app.modal(), /step 3 of 3/); assert.match(app.modal(), /Finish/);
+    await app.submit('wizard-form', { 'level:thor': '4000', 'level:castle': '6000' });
+    const saved = app.save();
+    assert.equal(app.nodes['#modal'].open, false); // no question about targets
+    assert.equal(saved.profile.name, 'Newcomer'); assert.equal(saved.profile.wave, 100000);
+    assert.equal(saved.profile.levels.thor, 4000); assert.equal(Object.hasOwn(saved.profile.levels, 'zeus'), false);
+    assert.equal(saved.customPresets.length, 1); assert.equal(saved.activePreset, id);
+    assert.equal(globalThis.location.hash, 'dashboard'); assert.doesNotMatch(app.page(), banner);
+  }, { hash: '#' + link });
+  // With only the build saved, the banner is there after a reload as well.
+  const state = initialState();
+  state.profile.levels.thor = null;
+  await withApp(serializeBackup(state), async app => {
+    assert.match(app.page(), banner);
+    await app.edit('level', 0, 'thor');
+    await app.route('account'); await app.route('dashboard');
+    assert.doesNotMatch(app.page(), banner);
+  });
+  // An existing player only gets the build.
+  await withApp(serializeBackup(account()), async app => {
+    await app.click({ action: 'import-build-confirm' });
+    assert.equal(app.save().customPresets.length, 1); assert.equal(app.nodes['#modal'].open, false);
+    assert.equal(app.save().profile.levels.thor, 5100);
+  }, { hash: '#' + link });
 });
 
 test('editing the account keeps one automatic snapshot per day and shows what changed', async () => {

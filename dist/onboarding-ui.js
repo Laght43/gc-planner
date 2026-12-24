@@ -4,12 +4,14 @@ import { numberValue } from './core.js';
 
 // First-run wizard: profile -> owned units -> levels -> targets. Nothing is saved
 // until the last step, so closing the dialog leaves the browser save untouched.
+// A player who came with a build already has targets, so that step is left out.
 export const WIZARD_STEPS = ['profile', 'units', 'levels', 'targets'];
 
 export function createOnboarding({ getCatalog, escape: esc, icon, avatar }) {
   let data = null;
-  const index = () => WIZARD_STEPS.indexOf(data.step);
-  const progress = () => `<div class="wizard-progress" role="progressbar" aria-valuemin="1" aria-valuemax="${WIZARD_STEPS.length}" aria-valuenow="${index() + 1}">${WIZARD_STEPS.map((_, i) => `<span class="${i <= index() ? 'done' : ''}"></span>`).join('')}</div>`;
+  const steps = () => data.hasBuild ? WIZARD_STEPS.filter(step => step !== 'targets') : WIZARD_STEPS;
+  const index = () => steps().indexOf(data.step);
+  const progress = () => `<div class="wizard-progress" role="progressbar" aria-valuemin="1" aria-valuemax="${steps().length}" aria-valuenow="${index() + 1}">${steps().map((_, i) => `<span class="${i <= index() ? 'done' : ''}"></span>`).join('')}</div>`;
   const actions = (primary, back = true) => `<p class="form-error" role="alert"></p><div class="dialog-actions">${back ? `<button type="button" class="button secondary" data-action="wizard-back">${ui().btnBack}</button>` : `<button type="button" class="button secondary" data-action="close-modal">${ui().btnCancel}</button>`}<button class="button primary" type="submit">${primary}</button></div>`;
   const hasLevels = () => Object.values(data.levels).some(level => level > 0);
   const canDerive = () => data.wave !== null && hasLevels();
@@ -24,7 +26,7 @@ export function createOnboarding({ getCatalog, escape: esc, icon, avatar }) {
     if (data.step === 'levels') return `<form id="wizard-form">${progress()}<p class="muted">${s.wizardLevelsBody}</p>
       <div class="wizard-levels">${['castle', 'town-archers'].map(id => { const unit = unitById(catalog, id); return unit ? levelField(id, unit.name, unit, avatar(unit)) : ''; }).join('')}
       ${data.units.map(id => { const unit = unitById(catalog, id); return unit ? levelField(id, unit.name, unit, avatar(unit)) : ''; }).join('')}</div>
-      ${actions(`${s.btnNext} ${icon('arrow')}`)}</form>`;
+      ${actions(data.hasBuild ? `${icon('check')} ${s.btnFinish}` : `${s.btnNext} ${icon('arrow')}`)}</form>`;
     const derive = canDerive();
     if (!derive && data.goal === 'account') data.goal = 'later';
     const choice = (value, title, text, extra = '', disabled = false) => `<label class="choice ${disabled ? 'disabled' : ''}"><input type="radio" name="goal" value="${value}" ${data.goal === value ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span><strong>${title}</strong><small>${text}</small>${extra}</span></label>`;
@@ -36,13 +38,14 @@ export function createOnboarding({ getCatalog, escape: esc, icon, avatar }) {
   }
   return {
     isOpen: () => data !== null,
-    start(profile) { data = { step: 'profile', name: profile.name, wave: profile.wave ?? null, units: [], levels: {}, goal: 'account', imported: null, importError: '' }; },
+    /** units: preselected unit ids; hasBuild: targets already exist, so the wizard does not ask for them. */
+    start(profile, { units = [], hasBuild = false } = {}) { data = { step: 'profile', name: profile.name, wave: profile.wave ?? null, units: [...units], levels: {}, hasBuild, goal: hasBuild ? 'keep' : 'account', imported: null, importError: '' }; },
     close() { data = null; },
     data: () => data,
     step: () => data?.step ?? null,
-    title: () => `${ui().wizardTitle} · ${ui().wizardStep(index() + 1, WIZARD_STEPS.length)}`,
+    title: () => `${ui().wizardTitle} · ${ui().wizardStep(index() + 1, steps().length)}`,
     progress, body,
-    back() { if (data && index() > 0) data.step = WIZARD_STEPS[index() - 1]; },
+    back() { if (data && index() > 0) data.step = steps()[index() - 1]; },
     setUnits(ids) { data.units = [...ids]; data.step = 'levels'; },
     setImported(build, error = '') { data.imported = build; data.importError = error; if (build) data.goal = 'import'; },
     /** Reads the current step's form. Returns true when the wizard is complete. Throws a message for the form. */
@@ -61,6 +64,7 @@ export function createOnboarding({ getCatalog, escape: esc, icon, avatar }) {
           const unit = unitById(catalog, id);
           if (unit) data.levels[id] = numberValue(form.get(`level:${id}`), { nullable: true, min: minLevel(unit), max: levelLimit(unit) });
         }
+        if (data.hasBuild) return true;
         data.step = 'targets';
         return false;
       }

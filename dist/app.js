@@ -285,7 +285,8 @@ function dashboard() {
   const needs = deckRows.filter(r => r.deficit > 0).length, reached = deckRows.filter(r => ['ready', 'over'].includes(r.status)).length;
   const readiness = a.readiness === null ? '—' : Math.floor(a.readiness);
   const visible = deckRows.filter(r => filter === 'all' || (filter === 'attention' ? r.deficit > 0 : filter === 'ready' ? ['ready', 'over'].includes(r.status) : r.mode === 'none' || r.mode === 'optional'));
-  return heading(s.dashEyebrow, s.dashTitle, s.dashSub,
+  return (!demo && corrupt === null && profileIsEmpty() ? `<div class="demo-banner"><span>${icon('info')} ${s.emptyProfileText}</span><button data-action="start">${s.demoBannerAction} ${icon('arrow')}</button></div>` : '') +
+    heading(s.dashEyebrow, s.dashTitle, s.dashSub,
       `<button class="button secondary" data-action="snapshot">${icon('save')} ${s.btnSaveSnapshot}</button><button class="button primary" data-action="profile">${icon('edit')} ${s.btnUpdateProgress}</button>`) +
     `<section class="stats-grid" aria-label="${escape(s.statAria)}">
       <div class="stat-card"><div class="stat-label">${icon('flag')} ${s.statWaveLabel}</div><div class="stat-value">${fmt(p.wave)}</div><div class="stat-foot">${s.statWaveFoot} <button class="text-button" data-action="profile" aria-label="${escape(s.statWaveEditAria)}">${icon('edit')}</button></div></div>
@@ -475,11 +476,20 @@ function showEquipment() {
 // Closing the equipment dialog asks before throwing away unsaved gear.
 const confirmCloseEquipment = () => !equipmentEditor.isOpen() || !equipmentEditor.hasChanges() || confirm(equipmentText().leave);
 // ---- First run: profile -> owned units -> levels -> targets. Saved once, at the end. ----
-function startDialog() { onboarding.start(state.profile); showWizard(); }
+const wizardUnits = () => units.filter(u => u.enabled && isTrackable(u));
+function startDialog() {
+  // Without a build of the player's own the wizard also asks where targets come from.
+  const build = presets().find(p => p.id === state.activePreset);
+  const known = new Set([...ownedUnitIds(state.profile, catalog), ...(build ? entriesFor(build).entries.map(e => e.unitId) : [])]);
+  onboarding.start(state.profile, { units: wizardUnits().filter(u => known.has(u.id)).map(u => u.id), hasBuild: !!build });
+  showWizard();
+}
+// A build can be saved before the account is filled in, e.g. by a newcomer who opened a shared link.
+const profileIsEmpty = () => state.profile.wave === null && !Object.values(state.profile.levels).some(level => level !== null);
 function showWizard() {
   const s = ui();
   if (onboarding.step() === 'units') {
-    showDialog(onboarding.title(), picker.open({ units: units.filter(u => u.enabled && isTrackable(u)), initial: onboarding.data().units, header: onboarding.progress(),
+    showDialog(onboarding.title(), picker.open({ units: wizardUnits(), initial: onboarding.data().units, header: onboarding.progress(),
       hint: s.pickerAccountHint, confirmLabel: s.btnNext, secondary: { action: 'wizard-back', label: s.btnBack },
       onConfirm: async ids => { onboarding.setUnits(ids); picker.close(); showWizard(); } }), true);
     return;
@@ -490,6 +500,7 @@ function showWizard() {
 async function finishOnboarding() {
   const s = ui(), wizard = onboarding.data(), candidate = clone(state), p = candidate.profile;
   p.name = wizard.name; p.wave = wizard.wave;
+  for (const { id } of wizardUnits()) if (!wizard.units.includes(id)) { delete p.levels[id]; delete p.promotions[id]; }
   for (const id of wizard.units) if (!Object.hasOwn(p.levels, id)) p.levels[id] = null;
   for (const [id, level] of Object.entries(wizard.levels)) if (level !== null || wizard.units.includes(id)) p.levels[id] = level;
   validateProfile(p, catalog);
@@ -503,7 +514,7 @@ async function finishOnboarding() {
   recordAutoSnapshot(candidate, { preset: preset ?? active(), label: s.autoSnapshotLabel(fmt(p.wave)), id: createId() });
   demo = false;
   const saved = await persist(candidate);
-  closeDialog(); go(preset ? 'dashboard' : 'account');
+  closeDialog(); go(preset || wizard.hasBuild ? 'dashboard' : 'account');
   toast(saved ? s.toastProfileCreated : s.toastSavedMemory);
 }
 // ---- Sharing: a build arrives as a file or a link and is always confirmed before it is added. ----
@@ -679,9 +690,10 @@ async function action(name, button) {
   if(name==='import-build-confirm') {
     if(!pendingBuild)return;
     if(state.customPresets.length>=100)throw new Error(s.errMaxPresets);
+    const newcomer=demo;
     state.customPresets.push(pendingBuild);state.activePreset=pendingBuild.id;demo=false;
     const saved=await persist();closeDialog();
-    if(draft)render();else go('dashboard');
+    if(draft)render();else{go('dashboard');if(newcomer)startDialog();}
     toast(saved?s.toastPresetSaved:s.toastPresetInMemory);return;
   }
   if(name==='share-preset') {
