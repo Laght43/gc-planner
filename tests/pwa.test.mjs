@@ -19,7 +19,7 @@ test('the service worker precaches exactly the files that make up the app', asyn
 test('the cache name follows the package version so a release replaces the old cache', async () => {
   const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.match(await read('sw.js'), new RegExp(`const CACHE = 'gc-planner-v${version.replaceAll('.', '\\.')}';`));
-  assert.match(await read('app.js'), new RegExp(`v${version.split('.').slice(0, 2).join('\\.')}<`)); // version shown in the sidebar
+  assert.match(await read('boot.js'), new RegExp(`VERSION = '${version.replaceAll('.', '\\.')}';`)); // version shown in the interface and in reports
 });
 
 test('the manifest is linked and every icon it names exists', async () => {

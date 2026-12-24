@@ -83,6 +83,8 @@ const legacyRoute = hash => Object.hasOwn(LEGACY_ROUTES, hash) ? LEGACY_ROUTES[h
 const hint = (label, body) => `<details class="hint"><summary>${icon('info')}<span>${label}</span></summary><div class="hint-body">${body}</div></details>`;
 const icon = (name, extra = '') => `<svg class="icon ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Object.hasOwn(icons, name) ? icons[name] : icons.target}</svg>`;
 const KEY = SAVE_KEY;
+// Version and report address come from boot.js, which also needs them when this file does not load.
+const boot = window.gcBoot;
 const saveStore = createSaveStore({
   storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) },
   locks: window.navigator?.locks, indexedDB: window.indexedDB
@@ -211,7 +213,7 @@ function shell() {
       <div class="nav-label">${s.navSpace}</div>
       <nav aria-label="${escape(s.navAria)}">${MAIN_ROUTES.map(id => { const [i, name, short] = navMeta[id]; return `<a href="#${id}" class="nav-item ${page === id ? 'active' : ''}" ${current(id)}>${icon(i)}<span class="${short ? 'nav-long' : ''}">${name}</span>${short ? `<span class="nav-short" aria-hidden="true">${short}</span>` : ''}${id === 'history' && state.snapshots.length ? `<small>${state.snapshots.length}</small>` : ''}</a>`; }).join('')}</nav>
       <div class="sidebar-bottom"><div class="local-note">${icon('shield')}<strong>${s.localNoteTitle}</strong><p>${s.localNoteSub}</p></div>
-      <div class="sidebar-footer"><span class="dot"></span> ${s.fanProject} <span>v0.3</span></div></div>
+      <div class="sidebar-footer"><span class="dot"></span> ${s.fanProject} <span>v${boot?.version ?? ''}</span></div></div>
     </aside>
     <div class="workspace">
       <header class="topbar"><a class="topbar-brand" href="#dashboard" aria-label="GC Planner">${icon('castle')}</a><span class="breadcrumb"><span class="crumb-root">${s.breadcrumbSpace}</span><span class="crumb-sep">/</span><b>${titles[page]}</b></span>
@@ -221,7 +223,7 @@ function shell() {
             <button type="button" data-lang="uk" class="${lang === 'uk' ? 'selected' : ''}" aria-pressed="${lang === 'uk'}">UA</button>
           </div>
           <span class="save-status ${storageError ? 'warn' : ''}" data-live="save-status">${saveStatusHtml()}</span>
-          <details class="menu"><summary class="icon-button ${SETTINGS_ROUTES.includes(page) ? 'active' : ''}" aria-label="${escape(s.settingsAria)}">${icon('gear')}</summary><div class="menu-list">${SETTINGS_ROUTES.map(id => `<a href="#${id}" class="${page === id ? 'active' : ''}" ${current(id)}>${icon(navMeta[id][0])}<span>${navMeta[id][1]}</span></a>`).join('')}</div></details>
+          <details class="menu"><summary class="icon-button ${SETTINGS_ROUTES.includes(page) ? 'active' : ''}" aria-label="${escape(s.settingsAria)}">${icon('gear')}</summary><div class="menu-list">${SETTINGS_ROUTES.map(id => `<a href="#${id}" class="${page === id ? 'active' : ''}" ${current(id)}>${icon(navMeta[id][0])}<span>${navMeta[id][1]}</span></a>`).join('')}${boot ? `<a href="${escape(boot.feedbackLink(lang))}" target="_blank" rel="noopener noreferrer">${icon('flag')}<span>${s.reportProblem}</span></a><div class="menu-version">GC Planner v${boot.version}</div>` : ''}</div></details>
           <button class="profile-chip" data-action="profile">${profileChipHtml()}</button>
         </div>
       </header>

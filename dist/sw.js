@@ -5,7 +5,7 @@ const CACHE = 'gc-planner-v0.3.0';
 // Every file of the app shell; tests/pwa.test.mjs fails when this list and dist/ drift apart.
 const PRECACHE = [
   './', './index.html', './style.css', './favicon.svg', './manifest.webmanifest',
-  './app.js', './core.js', './catalog.js', './economy.js', './i18n.js', './ids.js', './migrations.js', './backups.js', './save-store.js',
+  './boot.js', './app.js', './core.js', './catalog.js', './economy.js', './i18n.js', './ids.js', './migrations.js', './backups.js', './save-store.js',
   './account-ui.js', './picker-ui.js', './onboarding-ui.js', './build-share.js',
   './equipment.js', './equipment-ui.js', './runes.js', './orbs.js', './orbs-ui.js',
   './data/catalog.json', './data/presets.json', './data/sources.json',

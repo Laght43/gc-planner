@@ -4,8 +4,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { SAVE_KEY } from '../../dist/save-store.js';
 
+const bootScript = await readFile(new URL('../../dist/boot.js', import.meta.url), 'utf8');
+/** Runs boot.js the way a plain <script> tag does, against the current globals. */
+export const runBoot = () => new Function(bootScript)();
+
 let sequence = 0;
-export async function withApp(raw, run, { hash = '#dashboard' } = {}) {
+export async function withApp(raw, run, { hash = '#dashboard', navigator = {} } = {}) {
   const keys = ['document', 'window', 'location', 'localStorage', 'fetch', 'confirm', 'FormData'];
   const saved = Object.fromEntries(keys.map(k => [k, globalThis[k]]));
   const storage = new Map(raw === null ? [] : [[SAVE_KEY, raw]]), handlers = {}, windowHandlers = {}, timers = [];
@@ -19,7 +23,7 @@ export async function withApp(raw, run, { hash = '#dashboard' } = {}) {
     querySelector: selector => nodes[selector] ?? null, querySelectorAll: () => [],
     addEventListener: (type, handler) => (handlers[type] ??= []).push(handler),
     createElement: () => ({ click() { download = saved.fetch(this.href).then(r => r.text()); } }) };
-  globalThis.window = { addEventListener: (type, handler) => { windowHandlers[type] = handler; }, scrollTo() {}, navigator: { locks: { request: async (_name, _options, callback) => callback() } } };
+  globalThis.window = { addEventListener: (type, handler) => { windowHandlers[type] = handler; }, scrollTo() {}, navigator: { locks: { request: async (_name, _options, callback) => callback() }, ...navigator } };
   globalThis.location = { hash, origin: 'https://planner.example', pathname: '/gc/' };
   globalThis.confirm = () => true;
   globalThis.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
@@ -57,6 +61,7 @@ export async function withApp(raw, run, { hash = '#dashboard' } = {}) {
     async downloaded(action) { download = undefined; await action(); assert(download, 'expected a file download'); return download; }
   };
   try {
+    runBoot();
     await import(`../../dist/app.js?harness-${++sequence}`);
     for (let i = 0; i < 100 && !nodes['#page-content'].innerHTML; i++) await tick();
     assert.doesNotMatch(nodes['#app'].innerHTML, /Failed to load GC Planner/);
