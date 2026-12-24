@@ -8,7 +8,7 @@ import { createOnboarding } from './onboarding-ui.js';
 import { exportBuild, importBuild, encodeBuildLink, decodeBuildLink, buildFromAccount, BUILD_LINK_PREFIX } from './build-share.js';
 
 import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, supportsLevel, slotUsage, validateDeck, minLevel, levelLimit } from './catalog.js';
-import { getLang, setLang, getLocale, ui, LANG_STORAGE_KEY, SUPPORTED_LANGS, localizeCatalogData, STRINGS } from './i18n.js';
+import { getLang, setLang, startLang, getLocale, ui, LANG_STORAGE_KEY, SUPPORTED_LANGS, localizeCatalogData, STRINGS } from './i18n.js';
 import { supportsEquipment } from './equipment.js';
 import { applyOrbDraft } from './orbs.js';
 import { createEquipmentEditor, equipmentText, equipmentSummary } from './equipment-ui.js';
@@ -962,13 +962,9 @@ function adoptSave(raw){
   backupPending=JSON.stringify(input)!==JSON.stringify(state);
 }
 async function init(){
-  try {
-    const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
-    if (savedLang && SUPPORTED_LANGS.includes(savedLang)) setLang(savedLang);
-    else setLang('en');
-  } catch {
-    setLang('en');
-  }
+  let savedLang = null;
+  try { savedLang = localStorage.getItem(LANG_STORAGE_KEY); } catch {}
+  setLang(startLang(savedLang, window.navigator?.languages));
   syncDocumentMeta();
   const get=async name=>{const r=await fetch(`./data/${name}.json`);if(!r.ok)throw new Error(ui().errFetchFailed(name));return r.json();};
   const [p,c,s]=await Promise.all([get('presets'),get('catalog'),get('sources')]);

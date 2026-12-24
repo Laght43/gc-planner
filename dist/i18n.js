@@ -15,6 +15,12 @@ export function setLang(lang) {
   return currentLang;
 }
 
+/** The language to open in: the player's own choice, else Ukrainian when it is the browser's first language. */
+export function startLang(saved, browserLanguages) {
+  if (SUPPORTED_LANGS.includes(saved)) return saved;
+  return /^uk(-|$)/i.test(browserLanguages?.[0] ?? '') ? 'uk' : DEFAULT_LANG;
+}
+
 export function getLocale(lang = currentLang) {
   return lang === 'uk' ? 'uk-UA' : 'en-US';
 }

@@ -9,10 +9,10 @@ const bootScript = await readFile(new URL('../../dist/boot.js', import.meta.url)
 export const runBoot = () => new Function(bootScript)();
 
 let sequence = 0;
-export async function withApp(raw, run, { hash = '#dashboard', navigator = {} } = {}) {
+export async function withApp(raw, run, { hash = '#dashboard', navigator = {}, stored = {} } = {}) {
   const keys = ['document', 'window', 'location', 'localStorage', 'fetch', 'confirm', 'FormData'];
   const saved = Object.fromEntries(keys.map(k => [k, globalThis[k]]));
-  const storage = new Map(raw === null ? [] : [[SAVE_KEY, raw]]), handlers = {}, windowHandlers = {}, timers = [];
+  const storage = new Map([...(raw === null ? [] : [[SAVE_KEY, raw]]), ...Object.entries(stored)]), handlers = {}, windowHandlers = {}, timers = [];
   const realSetTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (fn, ms, ...args) => { const id = realSetTimeout(fn, ms, ...args); timers.push(id); return id; };
   const element = () => ({ innerHTML: '', textContent: '', open: false, classList: { add() {}, remove() {}, toggle() {} }, showModal() { this.open = true; }, close() { this.open = false; },

@@ -336,6 +336,22 @@ test('build editor: ↑/↓ move a unit past its visible neighbour, never into t
   });
 });
 
+test('the first visit follows a Ukrainian browser; a saved choice always wins', async () => {
+  const cases = [
+    [['uk-UA', 'en'], null, 'uk'], [['uk'], null, 'uk'], [['en-US', 'uk-UA'], null, 'en'], [['ru', 'uk'], null, 'en'], [undefined, null, 'en'], [['ukx'], null, 'en'],
+    [['uk-UA'], 'en', 'en'], [['en-US'], 'uk', 'uk'], [['uk-UA'], 'broken', 'uk']
+  ];
+  for (const [languages, saved, expected] of cases) await withApp(null, async app => {
+    assert.equal(globalThis.document.documentElement.lang, expected, `${languages} / ${saved}`);
+    assert.match(app.page(), expected === 'uk' ? /Ваш замок|ОГЛЯД/ : /Your castle\. Your next step\./);
+    assert.equal(app.storage.get('gc-planner:lang') ?? null, saved); // a guess is not stored as a choice
+  }, { navigator: { languages }, stored: saved === null ? {} : { 'gc-planner:lang': saved } });
+  await withApp(null, async app => {
+    await app.click({ lang: 'en' });
+    assert.equal(app.storage.get('gc-planner:lang'), 'en');
+  }, { navigator: { languages: ['uk-UA'] } });
+});
+
 test('unknown hashes such as #toString do not become routes', async () => {
   await withApp(null, async app => {
     await app.route('toString');
