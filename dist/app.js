@@ -15,6 +15,7 @@ import { createEquipmentEditor, equipmentText, equipmentSummary } from './equipm
 import { prepareState } from './migrations.js';
 import { parseBackup, serializeBackup, checkBackupSize } from './backups.js';
 import { createSaveStore, SaveConflictError, SAVE_KEY } from './save-store.js';
+import { createDataSafety } from './data-safety.js';
 import { withGoldCosts, goldSummary, planBudget, parseGold, formatGold } from './economy.js';
 
 const $ = selector => document.querySelector(selector);
@@ -85,8 +86,10 @@ const icon = (name, extra = '') => `<svg class="icon ${extra}" viewBox="0 0 24 2
 const KEY = SAVE_KEY;
 // Version and report address come from boot.js, which also needs them when this file does not load.
 const boot = window.gcBoot;
+const browserStorage = { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) };
+const dataSafety = createDataSafety({ storage: browserStorage, manager: window.navigator?.storage });
 const saveStore = createSaveStore({
-  storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) },
+  storage: browserStorage,
   locks: window.navigator?.locks, indexedDB: window.indexedDB
 });
 let backupPending = false, saveConflict = false, saveInProgress = false;
@@ -288,6 +291,7 @@ function dashboard() {
   const readiness = a.readiness === null ? '—' : Math.floor(a.readiness);
   const visible = deckRows.filter(r => filter === 'all' || (filter === 'attention' ? r.deficit > 0 : filter === 'ready' ? ['ready', 'over'].includes(r.status) : r.mode === 'none' || r.mode === 'optional'));
   return (!demo && corrupt === null && profileIsEmpty() ? `<div class="demo-banner"><span>${icon('info')} ${s.emptyProfileText}</span><button data-action="start">${s.demoBannerAction} ${icon('arrow')}</button></div>` : '') +
+    (!demo && corrupt === null && !profileIsEmpty() && dataSafety.isDue() ? `<div class="notice amber-note copy-reminder">${icon('download')}<span>${s.copyReminderText}</span><div><button class="button primary" data-action="export">${s.btnExportData}</button><button class="button secondary" data-action="copy-later">${s.btnLater}</button></div></div>` : '') +
     heading(s.dashEyebrow, s.dashTitle, s.dashSub,
       `<button class="button secondary" data-action="snapshot">${icon('save')} ${s.btnSaveSnapshot}</button><button class="button primary" data-action="profile">${icon('edit')} ${s.btnUpdateProgress}</button>`) +
     `<section class="stats-grid" aria-label="${escape(s.statAria)}">
@@ -536,6 +540,7 @@ async function finishOnboarding() {
   recordAutoSnapshot(candidate, { preset: preset ?? active(), label: s.autoSnapshotLabel(fmt(p.wave)), id: createId() });
   demo = false;
   const saved = await persist(candidate);
+  if (saved) dataSafety.created();
   onboarding.finish(); closeDialog(); go(preset || wizard.hasBuild ? 'dashboard' : 'account');
   toast(saved ? s.toastProfileCreated : s.toastSavedMemory);
 }
@@ -657,7 +662,7 @@ function showRestore(raw, title = ui().restoreDialogTitle, button = ui().btnRest
   $('#confirm-import').onclick=async()=>{
     if(saveInProgress)return;
     backupPending=true;state=clone(restored);loadNotices=[];equipmentEditor.discard();demo=false;draft=null;
-    const saved=await persist(state,{allowRecovery:true});if(saved)corrupt=null;
+    const saved=await persist(state,{allowRecovery:true});if(saved){corrupt=null;dataSafety.watch();}
     $('#modal').close();render();toast(saved?s.toastRestored:s.toastRestoredNoStorage);
   };
 }
@@ -665,6 +670,9 @@ function exportState() {
   if(saveConflict && (draft || equipmentEditor.hasChanges() || document.querySelector('#modal form')))
     throw new Error(ui().finishEditsBeforeExport);
   download(serializeBackup(state),`gc-planner-${today()}.json`);
+  if(demo||corrupt!==null)return;
+  dataSafety.copied();
+  if(page==='dashboard')render();
 }
 async function action(name, button) {
   const s = ui(), id=button?.dataset.id;
@@ -827,6 +835,7 @@ async function action(name, button) {
   }
   if(name==='delete-snapshot'){if(!confirm(s.confirmDeleteSnapshot))return;state.snapshots=state.snapshots.filter(sn=>sn.id!==id);await persist();render();return;}
   if(name==='export')return exportState();
+  if(name==='copy-later'){dataSafety.later();render();return;}
   if(name==='export-corrupt')return download(corrupt,'gc-planner-recovery.json');
   if(name==='clear-corrupt'){if(!confirm(s.confirmClearCorrupt))return;backupPending=true;if(await persist(state,{allowRecovery:true}))corrupt=null;render();return;}
 }
@@ -978,7 +987,7 @@ async function init(){
     const raw=saveStore.current();saveStore.accept(raw);
     if(raw!==null) {
       try {adoptSave(raw);} catch(err) {corrupt=raw;storageError=ui().toastCorruptLoaded(err.message);}
-      if(corrupt===null&&backupPending)await persist();
+      if(corrupt===null){dataSafety.watch();if(backupPending)await persist();}
     } else demo=true;
   } catch {storageError=ui().toastStorageBlocked;}
   const hash=location.hash.slice(1);if(ROUTES.includes(hash))page=hash;else if(legacyRoute(hash)){page=legacyRoute(hash);location.hash=page;}
