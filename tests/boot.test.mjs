@@ -38,7 +38,7 @@ async function withPage(run, { lang = null } = {}) {
   const names = ['window', 'document', 'setTimeout', 'clearTimeout'], saved = Object.fromEntries(names.map(k => [k, globalThis[k]]));
   const listeners = [], timers = new Map(), app = { innerHTML: 'Loading' };
   let reloads = 0, reload, nextTimer = 1;
-  globalThis.document = { querySelector: selector => selector === '#app' ? app : { addEventListener: (_type, handler) => { reload = handler; } } };
+  globalThis.document = { querySelector: selector => selector === '#app' ? app : selector === '#app > .loading' && app.innerHTML === 'Working' ? null : { addEventListener: (_type, handler) => { reload = handler; } } };
   globalThis.window = { navigator: { userAgent: 'TestBrowser', language: 'de-DE' }, location: { origin: 'https://planner.example', reload: () => reloads++ }, localStorage: { getItem: () => lang },
     addEventListener: (type, handler, capture = false) => listeners.push({ type, handler, capture }),
     removeEventListener: (type, handler, capture = false) => { const i = listeners.findIndex(l => l.type === type && l.handler === handler && l.capture === capture); if (i >= 0) listeners.splice(i, 1); } };
@@ -94,6 +94,12 @@ test('fonts, icons, extensions and slow but working starts do not raise a false 
     assert.deepEqual(page.listeners, []);
   });
 });
+
+test('a page that already shows an app is never covered, even if that app did not report its start', () => withPage(page => {
+  page.app.innerHTML = 'Working'; // v0.3 app.js from a cache next to the new boot.js
+  page.advance(15000);
+  assert.equal(page.app.innerHTML, 'Working'); assert.deepEqual(page.listeners, []);
+}));
 
 test('the app switches the watcher off once it is on screen', async () => {
   await withApp(null, async app => {

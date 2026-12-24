@@ -38,6 +38,8 @@
   function fail() {
     var app = document.querySelector('#app');
     if (over || shown || !app) return;
+    // The placeholder is gone, so an app is on screen: an older app.js from a cache does not report its start.
+    if (!document.querySelector('#app > .loading')) { stop(); return; }
     shown = true;
     var link = feedbackLink(screenLang()).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     app.innerHTML = '<div class="loading boot-failed" role="alert">' +
