@@ -311,8 +311,17 @@ function dashboard() {
       </aside>
     </div>` : buildEmptyState()}`;
 }
+const targetsReached = (a, upgrades) => a.complete && !upgrades.length;
+// Right after "Build from my account" everything is reached by definition; say why and what comes next.
+function reachedHtml(a) {
+  const s = ui(), scaling = a.rows.filter(r => r.mode === 'ratio');
+  const sameAsAccount = scaling.length > 0 && scaling.every(r => r.difference === 0);
+  return `<div class="empty small">${icon('check')}<strong>${s.allTargetsReachedTitle}</strong><span>${sameAsAccount ? s.targetsMatchLevels : s.allTargetsReachedSub}</span>
+    <div class="empty-actions"><button class="button primary" data-action="update-wave">${icon('flag')} ${s.btnUpdateWave}</button><button class="button secondary" data-action="edit-active">${icon('sliders')} ${s.btnConfigureTargets}</button></div></div>`;
+}
 // The side panel answers one question: what should the gold on hand go into?
 function planHtml(a, upgrades, gold) {
+  if (targetsReached(a, upgrades)) return reachedHtml(a);
   const s = ui(), p = profile(), budget = p.gold ?? null;
   const total = gold.units ? `<div class="gold-total"><span>${s.goldTotalLabel}</span><strong>${gold.complete ? `${gold.estimate ? '≈ ' : ''}${fmtGold(gold.total)}` : '—'}</strong>${gold.complete ? '' : `<small>${s.goldTotalIncomplete}</small>`}</div>` : '';
   if (budget > 0 && gold.units && gold.complete) {
@@ -324,7 +333,7 @@ function planHtml(a, upgrades, gold) {
       ${plan.covered ? '' : `<div class="gold-total"><span>${s.goldTotalLabel}</span><strong>${gold.estimate ? '≈ ' : ''}${fmtGold(plan.needed)}</strong>${waves === null ? '' : `<small>${s.planWaves(fmt(waves))}</small>`}</div>`}`;
   }
   return `${budget > 0 && gold.units && !gold.complete ? `<div class="notice amber-note">${s.planNeedsLevels}</div>` : ''}${total}
-    ${upgrades.length ? `<ol class="upgrade-list">${upgrades.slice(0, 5).map((r, i) => `<li><span class="rank">${i + 1}</span><div class="upgrade-body"><div><strong>${escape(r.name)}</strong><span class="deficit">+${fmt(r.deficit)}</span></div><small>${fmt(r.current)} <span>→</span> ${fmt(r.target)} <span>·</span> ${s.toTargetPct(Math.round((1 - r.progress) * 100))}${r.goldCost === null ? '' : ` <span>·</span> ${escape(s.goldCostShort(goldLabel(r)))}`}</small><div class="progress ${r.status}"><span style="width:${Math.min(100, r.progress * 100)}%"></span></div></div></li>`).join('')}</ol>` : `<div class="empty small">${icon(a.complete ? 'check' : 'edit')}<strong>${a.complete ? s.allTargetsReachedTitle : s.addYourLevelsTitle}</strong><span>${a.complete ? s.allTargetsReachedSub : s.addYourLevelsSub}</span></div>`}`;
+    ${upgrades.length ? `<ol class="upgrade-list">${upgrades.slice(0, 5).map((r, i) => `<li><span class="rank">${i + 1}</span><div class="upgrade-body"><div><strong>${escape(r.name)}</strong><span class="deficit">+${fmt(r.deficit)}</span></div><small>${fmt(r.current)} <span>→</span> ${fmt(r.target)} <span>·</span> ${s.toTargetPct(Math.round((1 - r.progress) * 100))}${r.goldCost === null ? '' : ` <span>·</span> ${escape(s.goldCostShort(goldLabel(r)))}`}</small><div class="progress ${r.status}"><span style="width:${Math.min(100, r.progress * 100)}%"></span></div></div></li>`).join('')}</ol>` : `<div class="empty small">${icon('edit')}<strong>${s.addYourLevelsTitle}</strong><span>${s.addYourLevelsSub}</span></div>`}`;
 }
 function insightsPanel(a, upgrades, gold, preset) {
   const s = ui(), p = profile();
@@ -334,7 +343,7 @@ function insightsPanel(a, upgrades, gold, preset) {
         <label>${s.sortLabel}<select id="sort-select">${sorts.map(([id, name]) => `<option value="${id}" ${sort === id ? 'selected' : ''}>${name}</option>`).join('')}</select></label></div>
       <div data-live="plan">${planHtml(a, upgrades, gold)}</div>
       <details class="hint" ${p.goldPerWave ? 'open' : ''}><summary>${icon('info')}<span>${s.goldPerWaveSummary}</span></summary><div class="hint-body"><label>${s.goldPerWave}<input data-account="goldPerWave" inputmode="decimal" autocomplete="off" value="${escape(formatGold(p.goldPerWave ?? null))}" placeholder="${escape(s.goldPlaceholder)}"></label><p>${s.goldPerWaveHint}</p></div></details>
-      <button class="button full secondary" data-action="edit-active">${icon('sliders')} ${s.btnConfigureTargets} ${icon('arrow')}</button>
+      ${targetsReached(a, upgrades) ? '' : `<button class="button full secondary" data-action="edit-active">${icon('sliders')} ${s.btnConfigureTargets} ${icon('arrow')}</button>`}
     </section>
     <div class="source-strip">${icon('book')}<div><strong>${s.sourceStripTitle}</strong><span>${sourceLinks(preset) || s.customUserPreset}</span></div></div>`;
 }
@@ -693,6 +702,7 @@ async function action(name, button) {
   if(name==='start') return startDialog();
   if(name==='wizard-back') {keepWizardInput();onboarding.back();showWizard();return;}
   if(name==='profile') return go('account');
+  if(name==='update-wave') {go('account');const field=$('[data-account="wave"]');field?.focus();field?.select();return;}
   if(name==='build-from-account') {
     if(demo) return startDialog();
     if(state.customPresets.length>=100)throw new Error(s.errMaxPresets);

@@ -84,6 +84,29 @@ test('first run: targets can be postponed or imported, and a bad import never bl
   });
 });
 
+test('a build equal to the account explains itself and offers the next step', async () => {
+  const state = account();
+  state.profile.levels.mirror = 99;
+  await withApp(serializeBackup(state), async app => {
+    await app.click({ action: 'build-from-account' });
+    const explained = /All targets reached[\s\S]*the same as your levels[\s\S]*data-action="update-wave"[\s\S]*Update wave[\s\S]*data-action="edit-active"[\s\S]*Set targets/;
+    assert.match(app.page(), explained);
+    assert.equal(app.page().match(/data-action="edit-active"/g).length, 1);
+    await app.edit('gold', '5B'); await app.route('account'); await app.route('dashboard');
+    assert.match(app.page(), explained); // gold on hand does not change the answer
+    let focused = false;
+    app.nodes['[data-account="wave"]'] = { focus() { focused = true; }, select() {} };
+    await app.click({ action: 'update-wave' });
+    assert.equal(globalThis.location.hash, 'account'); assert.equal(focused, true);
+    // Levels above the targets: still reached, but no longer "the same".
+    await app.edit('level', 5200, 'thor'); await app.route('dashboard');
+    assert.match(app.page(), /All targets reached/); assert.match(app.page(), /data-action="update-wave"/); assert.doesNotMatch(app.page(), /the same as your levels/);
+    // A higher wave turns the same build into a list of upgrades.
+    await app.route('account'); await app.edit('wave', 150000); await app.route('dashboard');
+    assert.doesNotMatch(app.page(), /All targets reached/); assert.match(app.page(), /class="upgrade-list/);
+  });
+});
+
 test('gold on hand becomes a spending plan and bad input changes nothing', async () => {
   await withApp(serializeBackup(account()), async app => {
     await app.click({ action: 'build-from-account' });
