@@ -16,11 +16,11 @@ test('the menu has a report link with version, language and browser, and nothing
     const menu = () => app.nodes['#app'].innerHTML.match(/<details class="menu">([\s\S]*?)<\/details>/)[1];
     const link = () => menu().match(/<a href="([^"]+)" target="_blank" rel="noopener noreferrer">/)[1];
     const report = () => new URL(unescape(link()));
-    assert.match(menu(), /Report a problem/); assert.match(menu(), new RegExp(`class="menu-version">GC Planner v${version.replaceAll('.', '\\.')}`));
+    assert.match(menu(), /Report a problem/); assert.match(menu(), new RegExp(`class="menu-version">GC Planner v${version.replaceAll('.', '\\.')} beta<`));
     assert.equal(report().origin + report().pathname, 'https://github.com/Laght43/gc-planner/issues/new');
     assert.deepEqual([...report().searchParams.keys()], ['body']);
     const body = report().searchParams.get('body');
-    assert.ok(body.includes(`Version: ${version}`)); assert.match(body, /Language: en/); assert.match(body, /Browser: TestBrowser\/1 & "co"/);
+    assert.ok(body.includes(`Version: ${version} beta`)); assert.match(body, /Language: en/); assert.match(body, /Browser: TestBrowser\/1 & "co"/);
     assert.doesNotMatch(body, /SecretName|987654|4321|planner\.example/);
     await app.click({ lang: 'uk' });
     assert.match(menu(), /Повідомити про помилку/); assert.match(report().searchParams.get('body'), /Мова: uk/);

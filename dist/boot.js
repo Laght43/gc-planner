@@ -3,7 +3,8 @@
 // i18n.js may be the very file that failed. It also keeps to syntax old browsers read.
 (function () {
   'use strict';
-  var VERSION = '0.3.0';
+  var VERSION = '0.4.0';
+  var LABEL = VERSION + ' beta';
   var FEEDBACK_URL = 'https://github.com/Laght43/gc-planner/issues/new';
 
   function browserName() { return (window.navigator && window.navigator.userAgent) || '?'; }
@@ -12,7 +13,7 @@
     if (!/^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/new$/.test(FEEDBACK_URL)) return FEEDBACK_URL;
     var intro = lang === 'uk' ? 'Що ви робили і що пішло не так?' : 'What did you do and what went wrong?';
     var labels = lang === 'uk' ? ['Версія', 'Мова', 'Браузер'] : ['Version', 'Language', 'Browser'];
-    var body = [intro, '', '', '---', labels[0] + ': ' + VERSION, labels[1] + ': ' + lang, labels[2] + ': ' + browserName()].join('\n');
+    var body = [intro, '', '', '---', labels[0] + ': ' + LABEL, labels[1] + ': ' + lang, labels[2] + ': ' + browserName()].join('\n');
     return FEEDBACK_URL + '?body=' + encodeURIComponent(body);
   }
 
@@ -67,5 +68,5 @@
   window.addEventListener('unhandledrejection', fail);
   var timer = setTimeout(fail, START_LIMIT_MS);
 
-  window.gcBoot = { version: VERSION, feedbackLink: feedbackLink, fail: fail, started: stop };
+  window.gcBoot = { version: LABEL, feedbackLink: feedbackLink, fail: fail, started: stop };
 })();

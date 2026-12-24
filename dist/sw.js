@@ -2,7 +2,7 @@
 // code; the cache only answers when the network does not. The browser's own HTTP
 // cache is bypassed: it could mix files of two versions, and then nothing starts.
 // Account data lives in localStorage and is never touched here.
-const CACHE = 'gc-planner-v0.3.0';
+const CACHE = 'gc-planner-v0.4.0';
 // Every file of the app shell; tests/pwa.test.mjs fails when this list and dist/ drift apart.
 const PRECACHE = [
   './', './index.html', './style.css', './favicon.svg', './manifest.webmanifest',
