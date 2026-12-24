@@ -5,7 +5,7 @@ import { clone, initialState, demoProfile, newProfile, validateState, validatePr
 import { createAccountPage, isTrackable } from './account-ui.js';
 import { createPicker } from './picker-ui.js';
 import { createOnboarding } from './onboarding-ui.js';
-import { exportBuild, importBuild, encodeBuildLink, decodeBuildLink, buildFromAccount, BUILD_LINK_PREFIX } from './build-share.js';
+import { exportBuild, importBuild, encodeBuildLink, decodeBuildLink, buildFromAccount, fixedGoal, BUILD_LINK_PREFIX } from './build-share.js';
 
 import { validateCatalog, unitById, promotionById, supportsPromotion, supportsRole, supportsLevel, slotUsage, validateDeck, minLevel, levelLimit } from './catalog.js';
 import { getLang, setLang, startLang, getLocale, ui, LANG_STORAGE_KEY, SUPPORTED_LANGS, localizeCatalogData, STRINGS } from './i18n.js';
@@ -629,7 +629,7 @@ function captureDraft() {
     const u=unitById(catalog,r.unitId);
     if(r.unitId!==oldId){
       r.promotionId=null;
-      if(isFixedCapOnlyUnit(u)) r.value=supportsLevel(u)?u.maxLevel:null;
+      if(isFixedCapOnlyUnit(u)) r.value=supportsLevel(u)?fixedGoal(u,profile()):null;
     }
     r.name=u?.name ?? r.name;
     if(!supportsLevel(u)){
@@ -819,8 +819,8 @@ async function action(name, button) {
         const u=unitById(catalog,unitId);
         if(!u || !u.enabled)throw new Error(s.errSelectEnabledUnit);
         if(list.some(e=>e.unitId===u.id))throw new Error(s.errUnitAlreadyInSet);
-        const defaultFixedCap = isFixedCapOnlyUnit(u) && supportsLevel(u) && catalog.targetModes.some(m => m.id === 'fixed' && m.enabled);
-        added.push({unitId:u.id,name:u.name,roleId:catalog.roles.find(r=>r.enabled)?.id,promotionId:null,mode:defaultFixedCap ? 'fixed' : (catalog.targetModes.find(m=>m.enabled && ['none','optional'].includes(m.id))?.id ?? 'none'),value:defaultFixedCap ? u.maxLevel : null,priority:list.length+added.length+1,notes:''});
+        const goal = isFixedCapOnlyUnit(u) && supportsLevel(u) && catalog.targetModes.some(m => m.id === 'fixed' && m.enabled) ? fixedGoal(u, profile()) : null;
+        added.push({unitId:u.id,name:u.name,roleId:catalog.roles.find(r=>r.enabled)?.id,promotionId:null,mode:goal !== null ? 'fixed' : (catalog.targetModes.find(m=>m.enabled && ['none','optional'].includes(m.id))?.id ?? 'none'),value:goal,priority:list.length+added.length+1,notes:''});
       }
       if(list.length+added.length>100)throw new Error(s.errMaxUnitsInSet);
       validateDeck([...list,...added],catalog);

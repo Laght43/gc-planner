@@ -336,6 +336,52 @@ test('build editor: ↑/↓ move a unit past its visible neighbour, never into t
   });
 });
 
+// The build form as the browser leaves it on screen: one entry per row the player has touched.
+const presetForm = (rows = []) => ({ reportValidity: () => true, elements: { presetName: { value: 'B' }, presetVersion: { value: '1.0.0' }, presetDescription: { value: '' } },
+  querySelectorAll: () => rows.map(([index, fields]) => ({ dataset: { index: String(index) }, querySelectorAll: () => Object.entries(fields).map(([field, value]) => ({ dataset: { field }, value })) })) });
+const withEditor = (level, run) => {
+  const state = account();
+  if (level !== undefined) state.profile.levels['devil-horn'] = level;
+  return withApp(serializeBackup(state), async app => {
+    await app.click({ action: 'new-preset' });
+    app.nodes['#preset-form'] = presetForm();
+    await run(app, async () => {
+      await app.click({ action: 'save-preset' });
+      return Object.fromEntries(app.save().customPresets[0].variants.general.map(e => [e.unitId, [e.mode, e.value]]));
+    });
+  });
+};
+const DEVIL_HORN_TARGETS = [[2, ['fixed', 2]], [5, ['fixed', 5]], [9, ['fixed', 5]], [null, ['none', null]], [undefined, ['none', null]]];
+
+test('build editor: an added Devil Horn aims at its current level, other treasures and altars at their cap', async () => {
+  for (const [level, expected] of DEVIL_HORN_TARGETS) await withEditor(level, async (app, saved) => {
+    await app.click({ action: 'add-entry' });
+    for (const id of ['devil-horn', 'power-glove', 'altar-of-tree']) await app.click({ pick: id });
+    await app.click({ action: 'picker-confirm' });
+    const targets = await saved();
+    assert.deepEqual(targets['devil-horn'], expected, `level ${level}`);
+    assert.deepEqual(targets['power-glove'], ['fixed', 10]); assert.deepEqual(targets['altar-of-tree'], ['fixed', 11]);
+  });
+});
+
+test('build editor: Devil Horn put in place of another unit aims at its current level, and a typed target stays', async () => {
+  for (const [level, expected] of DEVIL_HORN_TARGETS) await withEditor(level, async (app, saved) => {
+    await app.click({ action: 'add-entry' });
+    for (const id of ['power-glove', 'altar-of-tree']) await app.click({ pick: id });
+    await app.click({ action: 'picker-confirm' });
+    // Rows 0 and 1 are the core units. The old row still shows the target of the unit it had.
+    app.nodes['#preset-form'] = presetForm([[2, { unitId: 'devil-horn', value: '10' }], [3, { unitId: 'altar-of-ice', value: '3' }]]);
+    const targets = await saved();
+    assert.deepEqual(targets['devil-horn'], expected, `level ${level}`);
+    assert.deepEqual(targets['altar-of-ice'], ['fixed', 11]);
+  });
+  await withEditor(2, async (app, saved) => {
+    await app.click({ action: 'add-entry' }); await app.click({ pick: 'devil-horn' }); await app.click({ action: 'picker-confirm' });
+    app.nodes['#preset-form'] = presetForm([[2, { unitId: 'devil-horn', value: '4' }]]);
+    assert.deepEqual((await saved())['devil-horn'], ['fixed', 4]);
+  });
+});
+
 test('the first visit follows a Ukrainian browser; a saved choice always wins', async () => {
   const cases = [
     [['uk-UA', 'en'], null, 'uk'], [['uk'], null, 'uk'], [['en-US', 'uk-UA'], null, 'en'], [['ru', 'uk'], null, 'en'], [undefined, null, 'en'], [['ukx'], null, 'en'],
