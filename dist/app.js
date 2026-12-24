@@ -466,7 +466,9 @@ function showDialog(title, body, wide = false) {
   modal.innerHTML=`<div class="dialog-heading"><h2>${escape(title)}</h2><button class="icon-button" data-action="close-modal" aria-label="${escape(ui().closeModalAria)}">${icon('close')}</button></div>${body}`;
   if (!modal.open) modal.showModal();
 }
-function closeDialog() { $('#modal').close(); picker.close(); onboarding.close(); equipmentEditor.discard(); pendingBuild = null; }
+// Esc closes the dialog natively, without closeDialog(), so both paths end up here.
+function dialogClosed() { hideWizard(); picker.close(); equipmentEditor.discard(); pendingBuild = null; }
+function closeDialog() { dialogClosed(); $('#modal').close(); }
 // The equipment editor is redrawn in place; the dialog keeps its scroll position.
 function showEquipment() {
   const modal=$('#modal'), top=modal.open?modal.scrollTop:0;
@@ -481,9 +483,17 @@ function startDialog() {
   // Without a build of the player's own the wizard also asks where targets come from.
   const build = presets().find(p => p.id === state.activePreset);
   const known = new Set([...ownedUnitIds(state.profile, catalog), ...(build ? entriesFor(build).entries.map(e => e.unitId) : [])]);
-  onboarding.start(state.profile, { units: wizardUnits().filter(u => known.has(u.id)).map(u => u.id), hasBuild: !!build });
+  onboarding.open(state.profile, { units: wizardUnits().filter(u => known.has(u.id)).map(u => u.id), hasBuild: !!build });
   showWizard();
 }
+// What is on screen stays in the wizard's draft, finished or not.
+function keepWizardInput() {
+  if (!onboarding.isOpen()) return;
+  if (onboarding.step() === 'units') { if (picker.isOpen()) onboarding.keepUnits(picker.selected()); return; }
+  const form = $('#wizard-form');
+  if (form) onboarding.keepForm(new FormData(form));
+}
+function hideWizard() { keepWizardInput(); onboarding.hide(); }
 // A build can be saved before the account is filled in, e.g. by a newcomer who opened a shared link.
 const profileIsEmpty = () => state.profile.wave === null && !Object.values(state.profile.levels).some(level => level !== null);
 function showWizard() {
@@ -502,11 +512,12 @@ async function finishOnboarding() {
   p.name = wizard.name; p.wave = wizard.wave;
   for (const { id } of wizardUnits()) if (!wizard.units.includes(id)) { delete p.levels[id]; delete p.promotions[id]; }
   for (const id of wizard.units) if (!Object.hasOwn(p.levels, id)) p.levels[id] = null;
-  for (const [id, level] of Object.entries(wizard.levels)) if (level !== null || wizard.units.includes(id)) p.levels[id] = level;
+  for (const [id, level] of Object.entries(wizard.levels)) if (wizard.units.includes(id) || level !== null && isCoreUnit(id)) p.levels[id] = level;
   validateProfile(p, catalog);
   let preset = null;
-  if (wizard.goal === 'account') preset = buildFromAccount(p, catalog, { id: `custom-${createId()}`, name: s.accountBuildName, today: today() }).preset;
-  if (wizard.goal === 'import') preset = importBuild(wizard.imported, catalog, { id: `custom-${createId()}`, today: today() });
+  const goal = wizard.hasBuild ? null : wizard.goal; // a build is already there: nothing to add
+  if (goal === 'account') preset = buildFromAccount(p, catalog, { id: `custom-${createId()}`, name: s.accountBuildName, today: today() }).preset;
+  if (goal === 'import') preset = importBuild(wizard.imported, catalog, { id: `custom-${createId()}`, today: today() });
   if (preset) {
     if (candidate.customPresets.length >= 100) throw new Error(s.errMaxPresets);
     candidate.customPresets.push(preset); candidate.activePreset = preset.id;
@@ -514,13 +525,14 @@ async function finishOnboarding() {
   recordAutoSnapshot(candidate, { preset: preset ?? active(), label: s.autoSnapshotLabel(fmt(p.wave)), id: createId() });
   demo = false;
   const saved = await persist(candidate);
-  closeDialog(); go(preset || wizard.hasBuild ? 'dashboard' : 'account');
+  onboarding.finish(); closeDialog(); go(preset || wizard.hasBuild ? 'dashboard' : 'account');
   toast(saved ? s.toastProfileCreated : s.toastSavedMemory);
 }
 // ---- Sharing: a build arrives as a file or a link and is always confirmed before it is added. ----
 function offerBuild(data) {
   const s = ui();
   const preset = importBuild(data, catalog, { id: `custom-${createId()}`, today: today() });
+  hideWizard(); // a link pasted while the wizard is open replaces it on screen
   const count = preset.variants.general.filter(e => !isCoreUnit(e.unitId)).length;
   showDialog(s.importBuildTitle, `<p>${s.importBuildMeta(escape(preset.name), count)}</p>${preset.description ? `<p class="muted">${escape(preset.description)}</p>` : ''}<p class="muted">${s.importBuildHint}</p><div class="dialog-actions"><button class="button secondary" data-action="close-modal">${s.btnCancel}</button><button class="button primary" data-action="import-build-confirm">${icon('check')} ${s.btnAddBuild}</button></div>`);
   pendingBuild = preset;
@@ -677,7 +689,7 @@ async function action(name, button) {
   if(name==='dismiss-notices'){loadNotices=[];render();return;}
   if(name==='close-modal') {if(confirmCloseEquipment())closeDialog();return;}
   if(name==='start') return startDialog();
-  if(name==='wizard-back') {onboarding.back();showWizard();return;}
+  if(name==='wizard-back') {keepWizardInput();onboarding.back();showWizard();return;}
   if(name==='profile') return go('account');
   if(name==='build-from-account') {
     if(demo) return startDialog();
@@ -962,9 +974,10 @@ async function init(){
     } else demo=true;
   } catch {storageError=ui().toastStorageBlocked;}
   const hash=location.hash.slice(1);if(ROUTES.includes(hash))page=hash;else if(legacyRoute(hash)){page=legacyRoute(hash);location.hash=page;}
-  // Esc closes the dialog natively: ask first when gear is unsaved, and drop the draft once it is closed.
+  // Esc closes the dialog natively: ask first when gear is unsaved, and clean up once it is closed.
+  // The event is late: by then another dialog may already be open, and that one is left alone.
   $('#modal').addEventListener?.('cancel',e=>{if(!confirmCloseEquipment())e.preventDefault();});
-  $('#modal').addEventListener?.('close',()=>equipmentEditor.discard());
+  $('#modal').addEventListener?.('close',()=>{if(!$('#modal').open)dialogClosed();});
   render();
   if(corrupt===null)handleBuildLink();
   // Offline support needs a secure context (HTTPS or localhost); plain-HTTP LAN previews simply skip it.

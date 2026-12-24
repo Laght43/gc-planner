@@ -11,7 +11,8 @@ export async function withApp(raw, run, { hash = '#dashboard' } = {}) {
   const storage = new Map(raw === null ? [] : [[SAVE_KEY, raw]]), handlers = {}, windowHandlers = {}, timers = [];
   const realSetTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (fn, ms, ...args) => { const id = realSetTimeout(fn, ms, ...args); timers.push(id); return id; };
-  const element = () => ({ innerHTML: '', textContent: '', open: false, classList: { add() {}, remove() {}, toggle() {} }, showModal() { this.open = true; }, close() { this.open = false; } });
+  const element = () => ({ innerHTML: '', textContent: '', open: false, classList: { add() {}, remove() {}, toggle() {} }, showModal() { this.open = true; }, close() { this.open = false; },
+    listeners: {}, addEventListener(type, handler) { this.listeners[type] = handler; } });
   const nodes = Object.fromEntries(['#app', '#page-content', '#modal', '#toast', '.skip'].map(k => [k, element()]));
   let download;
   globalThis.document = { documentElement: { lang: 'en' }, title: '',
@@ -37,6 +38,16 @@ export async function withApp(raw, run, { hash = '#dashboard' } = {}) {
       globalThis.FormData = class { get(key) { return fields[key] ?? null; } };
       try { for (const handler of handlers.submit ?? []) await handler({ target: { id, dataset, querySelector: () => null }, preventDefault() {} }); }
       finally { globalThis.FormData = saved.FormData; }
+      await tick();
+    },
+    /** Closes the dialog the way a browser does on Esc: no app code runs before the events. `fields` is the form left on screen. */
+    async escape(fields = null) {
+      const modal = nodes['#modal'];
+      if (fields) { nodes['#wizard-form'] = {}; globalThis.FormData = class { get(key) { return fields[key] ?? null; } }; }
+      try {
+        let prevented = false; modal.listeners.cancel?.({ preventDefault() { prevented = true; } });
+        if (!prevented) { modal.close(); modal.listeners.close?.(); }
+      } finally { delete nodes['#wizard-form']; globalThis.FormData = saved.FormData; }
       await tick();
     },
     async change(target) { for (const handler of handlers.change ?? []) await handler({ target }); await tick(); return target; },

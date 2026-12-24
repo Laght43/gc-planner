@@ -199,6 +199,57 @@ test('a newcomer with a build link keeps the build and goes through a wizard tha
   }, { hash: '#' + link });
 });
 
+test('closing the wizard keeps everything typed, on every step, until it is finished', async () => {
+  const value = (html, name) => html.match(new RegExp(`name="${name}"[^>]*? value="([^"]*)"`))?.[1];
+  await withApp(null, async app => {
+    await app.click({ action: 'start' });
+    await app.escape({ name: 'Half typed', wave: '-5' }); // not even valid yet
+    assert.equal(app.nodes['#modal'].open, false); assert.equal(app.storage.has('gc-planner:v1'), false);
+    await app.click({ action: 'start' });
+    assert.match(app.modal(), /step 1 of 4/);
+    assert.equal(value(app.modal(), 'name'), 'Half typed'); assert.equal(value(app.modal(), 'wave'), '-5');
+    await app.submit('wizard-form', { name: 'Vadym', wave: '120000' });
+    // Picked units survive Esc, the close button and "Back".
+    await app.click({ pick: 'thor' }); await app.escape(); await app.click({ action: 'start' });
+    assert.match(app.modal(), /step 2 of 4/); assert.match(app.modal(), /data-pick="thor" aria-pressed="true"/);
+    await app.click({ pick: 'zeus' }); await app.click({ action: 'close-modal' }); await app.click({ action: 'start' });
+    await app.click({ action: 'wizard-back' }); assert.equal(value(app.modal(), 'name'), 'Vadym');
+    await app.submit('wizard-form', { name: 'Vadym', wave: '120000' });
+    assert.match(app.modal(), /data-pick="zeus" aria-pressed="true"/);
+    await app.click({ action: 'picker-confirm' });
+    await app.escape({ 'level:castle': '6900', 'level:thor': '51', 'level:zeus': '' });
+    await app.click({ action: 'start' });
+    assert.match(app.modal(), /step 3 of 4/); assert.equal(value(app.modal(), 'level:thor'), '51');
+    await app.submit('wizard-form', { 'level:castle': '6900', 'level:thor': '5100' });
+    await app.escape({ goal: 'later' }); await app.click({ action: 'start' });
+    assert.match(app.modal(), /step 4 of 4/); assert.match(app.modal(), /value="later" checked/);
+    // A build link opened meanwhile adds its units and removes the question about targets; the rest stays.
+    await app.route(buildLink([['thor', 'ratio', 0.05], ['archer', 'ratio', 0.03]]));
+    assert.match(app.modal(), /Add this build\?/);
+    await app.click({ action: 'import-build-confirm' });
+    assert.match(app.modal(), /step 3 of 3/); assert.equal(value(app.modal(), 'level:thor'), '5100'); assert.equal(value(app.modal(), 'level:archer'), '');
+    await app.submit('wizard-form', { 'level:castle': '6900', 'level:thor': '5100' });
+    assert.deepEqual(app.save().profile.levels, { thor: 5100, zeus: null, archer: null, castle: 6900 });
+    assert.equal(app.save().profile.name, 'Vadym'); assert.equal(app.save().customPresets.length, 1);
+    // Finished: a later start is a clean one.
+    await app.click({ action: 'start' });
+    assert.match(app.modal(), /step 1 of 3/);
+  });
+});
+
+test('a unit removed after its level was typed is not saved', async () => {
+  await withApp(null, async app => {
+    await app.click({ action: 'start' }); await app.submit('wizard-form', { name: 'A', wave: '1000' });
+    await app.click({ pick: 'thor' }); await app.click({ action: 'picker-confirm' });
+    await app.submit('wizard-form', { 'level:thor': '50' });
+    await app.click({ action: 'wizard-back' }); await app.click({ action: 'wizard-back' });
+    await app.click({ pick: 'thor' }); await app.click({ action: 'picker-confirm' }); await app.submit('wizard-form');
+    assert.match(app.modal(), /value="account"\s+disabled/);
+    await app.submit('wizard-form', { goal: 'later' });
+    assert.deepEqual(app.save().profile.levels, {});
+  });
+});
+
 test('editing the account keeps one automatic snapshot per day and shows what changed', async () => {
   const state = account();
   state.snapshots.push({ id: 'old', label: 'Last week', createdAt: new Date(Date.now() - 7 * 86400000).toISOString(), profile: clone(state.profile),
